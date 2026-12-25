@@ -1,0 +1,61 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "fixture",
+    "version": "1"
+  },
+  "paths": {
+    "/status": {
+      "get": {
+        "x-impactdiff-input": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/header": {
+      "get": {
+        "x-impactdiff-input": {
+          "method": "GET",
+          "path": "/header"
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/body": {
+      "get": {
+        "x-impactdiff-input": {
+          "method": "GET",
+          "path": "/body"
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/external": {
+      "get": {
+        "x-impactdiff-input": {
+          "method": "GET",
+          "path": "/external"
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    }
+  }
+}

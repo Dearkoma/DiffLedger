@@ -1,12 +1,22 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { compareReports } from '../compare/index.ts';
+import { importHar, importOpenApi } from '../import/http.ts';
 import { parseRunReport } from '../report/index.ts';
 import { renderComparison, renderReport } from '../report/render.ts';
+import { runHttpAnalysis } from '../run/http/index.ts';
+import { parseScenarioSet } from '../scenario/index.ts';
 
 function required(value: string | undefined, flag: string): string {
   if (!value) throw new TypeError(`${flag} is required`);
   return value;
+}
+
+function positiveInt(value: string | undefined, flag: string, fallback: number, allowZero = false): number {
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || (allowZero ? parsed < 0 : parsed < 1)) throw new TypeError(`${flag} must be an integer`);
+  return parsed;
 }
 
 function flags(args: string[]): Map<string, string> {
@@ -26,7 +36,7 @@ function flags(args: string[]): Map<string, string> {
   return result;
 }
 
-export function run(argv: string[]): string {
+export async function run(argv: string[]): Promise<string> {
   const [command, ...rest] = argv;
   const options = flags(rest);
   if (command === 'compare') {
@@ -40,12 +50,31 @@ export function run(argv: string[]): string {
     if (command === 'verify') return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} is valid.\n`;
     return `${renderReport(report)}\n`;
   }
-  if (!command) return 'usage: impactdiff <compare|verify|render> [options]\n';
+  if (command === 'import-openapi' || command === 'import-har') {
+    const source = readFileSync(required(options.get('input'), '--input'), 'utf8');
+    const scenarioSet = command === 'import-openapi' ? importOpenApi(source) : importHar(source);
+    writeFileSync(required(options.get('output'), '--output'), `${JSON.stringify(scenarioSet, null, 2)}\n`);
+    return `Imported ${scenarioSet.scenarios.length} scenarios.\n`;
+  }
+  if (command === 'run-http') {
+    const report = await runHttpAnalysis({
+      scenarioSet: parseScenarioSet(readFileSync(required(options.get('scenario'), '--scenario'), 'utf8')),
+      baseUrl: required(options.get('base-url'), '--base-url'),
+      cwd: options.get('cwd') ?? process.cwd(),
+      out: required(options.get('out'), '--out'),
+      ...(options.get('command') ? { command: options.get('command')! } : {}),
+      ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
+      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
+      samples: positiveInt(options.get('samples'), '--samples', 5),
+    });
+    return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
+  }
+  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http> [options]\n';
   throw new TypeError(`unknown command: ${command}`);
 }
 
 try {
-  process.stdout.write(run(process.argv.slice(2)));
+  process.stdout.write(await run(process.argv.slice(2)));
 } catch (error) {
   process.stderr.write(`impactdiff: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;

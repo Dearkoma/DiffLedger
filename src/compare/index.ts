@@ -250,6 +250,12 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
       '',
       beforeScenario.normalization,
     );
+    paths.push(...diffValues(
+      normalize(before.sideEffects ?? [], beforeScenario.normalization),
+      normalize(after.sideEffects ?? [], afterScenario.normalization),
+      '/sideEffects',
+      beforeScenario.normalization,
+    ));
     if (paths.length > 0) behaviorChanges.push({ scenarioId: before.scenarioId, inputHash: before.inputHash, paths });
   }
 

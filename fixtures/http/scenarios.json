@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "hash": "0c1d163d8dfd8864eb686fe001debfea3183766a40b2994cd3964240e55032b6",
+  "scenarios": [
+    {
+      "id": "http-14e536e488cf",
+      "target": "http",
+      "input": {
+        "method": "GET",
+        "path": "/status"
+      },
+      "normalization": []
+    },
+    {
+      "id": "http-45f680d62583",
+      "target": "http",
+      "input": {
+        "method": "GET",
+        "path": "/header"
+      },
+      "normalization": []
+    },
+    {
+      "id": "http-1f4062cbd2a5",
+      "target": "http",
+      "input": {
+        "method": "GET",
+        "path": "/body"
+      },
+      "normalization": []
+    },
+    {
+      "id": "http-241ab5ffd95b",
+      "target": "http",
+      "input": {
+        "method": "GET",
+        "path": "/external"
+      },
+      "normalization": []
+    }
+  ]
+}

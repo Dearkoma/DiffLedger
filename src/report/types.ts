@@ -23,7 +23,7 @@ export type Observation = {
 
 export type PerformanceSeries = {
   scenarioId: string;
-  metric: 'latencyMs' | 'cpuPct' | 'memoryBytes' | 'diskBytes' | 'networkBytes';
+  metric: 'latencyMs' | 'throughputPerSecond' | 'cpuPct' | 'memoryBytes' | 'diskBytes' | 'networkBytes';
   unit: string;
   warmupSamples: number;
   samples: number[];

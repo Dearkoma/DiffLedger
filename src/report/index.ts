@@ -7,7 +7,7 @@ import type { RunReport, RunReportInput } from './types.ts';
 export * from './canonical.ts';
 export * from './types.ts';
 
-const metrics = new Set(['latencyMs', 'cpuPct', 'memoryBytes', 'diskBytes', 'networkBytes']);
+const metrics = new Set(['latencyMs', 'throughputPerSecond', 'cpuPct', 'memoryBytes', 'diskBytes', 'networkBytes']);
 
 function validateReport(value: unknown, sealed: boolean): RunReport {
   assertRecord(value, 'run report');
