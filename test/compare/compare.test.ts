@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareReports, summarizeSeries } from '../../src/compare/index.ts';
 import { sealRunReport } from '../../src/report/index.ts';
+import { validateScenarioSet } from '../../src/scenario/index.ts';
 import { makeReportInput } from '../helpers/report.ts';
 
 test('fixed performance samples have reproducible distribution statistics', () => {
@@ -12,7 +13,7 @@ test('fixed performance samples have reproducible distribution statistics', () =
     p95: 100,
     p99: 100,
     throughputPerSecond: null,
-    standardDeviation: 23.940293857572753,
+    standardDeviation: Math.sqrt(1718.75 / 3),
   });
 });
 
@@ -47,6 +48,10 @@ test('declared normalization is auditable and suppresses only configured paths',
   current.observations[0]!.output = { id: 2, createdAt: '2026-12-26T00:00:00Z' };
   for (const report of [baseline, current]) {
     report.scenarioSet.scenarios[0]!.normalization = [{ type: 'remove-json-pointer', path: '/createdAt' }];
+    report.scenarioSet = validateScenarioSet({
+      schemaVersion: 1,
+      scenarios: report.scenarioSet.scenarios,
+    });
   }
   const result = compareReports(sealRunReport(baseline), sealRunReport(current));
   assert.equal(result.behavior.status, 'changed');
@@ -73,4 +78,15 @@ test('missing scenarios and unknown observations become coverage gaps', () => {
   const result = compareReports(sealRunReport(baseline), sealRunReport(current));
   assert.equal(result.behavior.status, 'unknown');
   assert.ok(result.coverageGaps.some((gap) => gap.reason === 'trace unavailable'));
+});
+
+test('different warmup policies are not performance comparable', () => {
+  const baseline = makeReportInput();
+  const current = makeReportInput();
+  current.reportId = 'run-current';
+  current.performance[0]!.warmupSamples = 3;
+  const result = compareReports(sealRunReport(baseline), sealRunReport(current));
+  assert.equal(result.performance.status, 'incomparable');
+  assert.equal(result.performance.percentChanges.length, 0);
+  assert.match(result.performance.reasons.join(' '), /warmup|measurement/);
 });

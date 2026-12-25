@@ -1,4 +1,5 @@
 import { canonicalize, sha256Canonical } from '../report/canonical.ts';
+import { verifyRunReport } from '../report/index.ts';
 import type { NormalizationRule } from '../scenario/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport } from '../report/types.ts';
 
@@ -202,7 +203,8 @@ function comparePerformanceSeries(baseline: PerformanceSeries, current: Performa
 }
 
 export function compareReports(baseline: RunReport, current: RunReport): ComparisonResult {
-  if (baseline.schemaVersion !== 1 || current.schemaVersion !== 1) throw new TypeError('unsupported report schema');
+  verifyRunReport(baseline);
+  verifyRunReport(current);
   const baselineObservations = new Map(baseline.observations.map((item) => [observationKey(item), item]));
   const currentObservations = new Map(current.observations.map((item) => [observationKey(item), item]));
   const keys = [...new Set([...baselineObservations.keys(), ...currentObservations.keys()])].sort();
@@ -270,6 +272,9 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
         continue;
       }
       const comparison = comparePerformanceSeries(before, after);
+      if (comparison.status === 'incomparable-measurement') {
+        reasons.push(`measurement configuration differs for ${before.scenarioId} ${before.metric}`);
+      }
       comparisons.push(comparison);
       if (comparison.status === 'changed' || comparison.status === 'uncertain') {
         percentChanges.push({
