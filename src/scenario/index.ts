@@ -67,8 +67,9 @@ export function validateScenarioSet(value: unknown): ScenarioSet {
     const target = requiredString(input, 'target', label) as TargetKind;
     if (!targets.includes(target)) throw new TypeError(`${label}.target is unsupported`);
     if (!Object.hasOwn(input, 'input')) throw new TypeError(`${label}.input is required`);
-    if (!Array.isArray(input.normalization ?? [])) throw new TypeError(`${label}.normalization must be an array`);
-    const normalization = (input.normalization ?? []).map((rule, ruleIndex) =>
+    const rawNormalization = input.normalization ?? [];
+    if (!Array.isArray(rawNormalization)) throw new TypeError(`${label}.normalization must be an array`);
+    const normalization = rawNormalization.map((rule: unknown, ruleIndex: number) =>
       normalizationRule(rule, `${label}.normalization[${ruleIndex}]`),
     );
     return { id, target, input: structuredClone(input.input), normalization };

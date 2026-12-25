@@ -23,7 +23,7 @@ export function makeReportInput(): RunReportInput {
     schemaVersion: 1,
     reportId: 'run-baseline',
     createdAt: '2026-12-26T00:00:00.000Z',
-    code: { revision: 'abc123', dirty: false, dependencyHash: 'deps-1' },
+    code: { revision: 'abc123', dirty: false, dependenciesHash: 'deps-1' },
     scenarioSet,
     environment: {
       os: 'linux',

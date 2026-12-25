@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseScenarioSet, validateScenarioSet } from '../../src/scenario/index.ts';
 
-function validScenario() {
+type MutableScenarioInput = {
+  schemaVersion: number;
+  scenarios: Array<{
+    id: string;
+    target: string;
+    input: Record<string, string>;
+    normalization: Array<Record<string, unknown>>;
+  }>;
+};
+
+function validScenario(): MutableScenarioInput {
   return {
     schemaVersion: 1,
     scenarios: [
