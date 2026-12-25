@@ -57,7 +57,7 @@ test('HTTP runner locates response and external-call changes across import forma
     assert.ok(changes.get(httpScenarioId('GET', '/status'))?.includes('/status'));
     assert.ok(changes.get(httpScenarioId('GET', '/header'))?.includes('/headers/x-example'));
     assert.ok(changes.get(httpScenarioId('GET', '/body'))?.includes('/body/id'));
-    assert.ok(changes.get(httpScenarioId('GET', '/external'))?.some((path) => path.startsWith('/sideEffects/'));
+    assert.ok(changes.get(httpScenarioId('GET', '/external'))?.some((path) => path.startsWith('/sideEffects/')));
     assert.ok(current.performance.some((series) => series.metric === 'latencyMs'));
     assert.ok(current.performance.some((series) => series.metric === 'throughputPerSecond'));
     assert.ok(current.coverageGaps.some((gap) => gap.reason.includes('diskBytes')));
