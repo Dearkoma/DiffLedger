@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "reportId": "fixture-current",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "code": {
+    "revision": "fixture-current",
+    "dirty": false,
+    "dependenciesHash": "fixture"
+  },
+  "scenarioSet": {
+    "schemaVersion": 1,
+    "hash": "2791eac6ed6c0b98575f8f5efadb70ccfe8fb1840c34e1571013097b5dd51e19",
+    "scenarios": [
+      {
+        "id": "get-user",
+        "target": "http",
+        "input": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "normalization": []
+      }
+    ]
+  },
+  "environment": {
+    "os": "fixture-os",
+    "arch": "x64",
+    "runtime": "node@24",
+    "cpuModel": "fixture-cpu",
+    "cpuCount": 4,
+    "memoryBytes": 1024,
+    "resourceLimits": {},
+    "datasetHash": "fixture-data",
+    "measurementHash": "fixture-measurement"
+  },
+  "observations": [
+    {
+      "scenarioId": "get-user",
+      "inputHash": "58799f33269af8eea02925ec251ac033613bc94fd77e353b553430e6bb89a6cd",
+      "state": "observed",
+      "output": {
+        "id": 2,
+        "createdAt": "2026-01-01T00:00:00Z"
+      },
+      "sideEffects": []
+    }
+  ],
+  "performance": [
+    {
+      "scenarioId": "get-user",
+      "metric": "latencyMs",
+      "unit": "ms",
+      "warmupSamples": 1,
+      "samples": [
+        140,
+        140,
+        140,
+        140
+      ]
+    }
+  ],
+  "observer": {
+    "name": "fixture",
+    "version": "1",
+    "config": {}
+  },
+  "coverageGaps": [],
+  "integrity": {
+    "evidence": {},
+    "algorithm": "sha256",
+    "reportHash": "885b46aa74ce3d4096690a1cb3d77d0fce38cd31b537a8e35baf4d683d5b3e08"
+  }
+}
