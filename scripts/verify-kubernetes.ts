@@ -9,7 +9,8 @@ import { parseScenarioSet } from '../src/scenario/index.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'impactdiff-k8s-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/kubernetes/scenarios.json', 'utf8'));
-const services = { web: 'http://127.0.0.1:18091', api: 'http://127.0.0.1:18092' };
+const baselineServices = { web: 'http://127.0.0.1:18091', api: 'http://127.0.0.1:18092' };
+const currentServices = { web: 'http://127.0.0.1:18191', api: 'http://127.0.0.1:18192' };
 try {
   execFileSync('docker', ['build', '-t', 'impactdiff-example-api:local', 'examples/compose-shop/api'], { stdio: 'inherit' });
   execFileSync('docker', ['build', '-t', 'impactdiff-example-web:local', 'examples/compose-shop/web'], { stdio: 'inherit' });
@@ -19,7 +20,7 @@ try {
     cwd: process.cwd(),
     manifest: 'examples/kubernetes-shop/baseline.yaml',
     out: join(directory, 'baseline.json'),
-    services,
+    services: baselineServices,
     warmup: 0,
     samples: 2,
   });
@@ -28,7 +29,7 @@ try {
     cwd: process.cwd(),
     manifest: 'examples/kubernetes-shop/changed.yaml',
     out: join(directory, 'current.json'),
-    services,
+    services: currentServices,
     warmup: 0,
     samples: 2,
   });
