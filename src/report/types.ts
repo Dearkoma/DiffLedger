@@ -35,15 +35,17 @@ export type CoverageGap = {
   reason: string;
 };
 
+export type CodeState = {
+  revision: string;
+  dirty: boolean;
+  dependenciesHash: string;
+};
+
 export type RunReportInput = {
   schemaVersion: 1;
   reportId: string;
   createdAt: string;
-  code: {
-    revision: string;
-    dirty: boolean;
-    dependenciesHash: string;
-  };
+  code: CodeState;
   scenarioSet: ScenarioSet;
   environment: EnvironmentFingerprint;
   observations: Observation[];

@@ -2,12 +2,12 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { sha256Canonical } from '../report/canonical.ts';
-import { hashEvidence, sealRunReport } from '../report/index.ts';
-import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../report/types.ts';
-import type { Scenario, ScenarioSet } from '../scenario/index.ts';
-import { scenarioIdentity } from '../scenario/index.ts';
-import { startCollector } from '../observe/index.ts';
+import { sha256Canonical } from '../../report/canonical.ts';
+import { hashEvidence, sealRunReport } from '../../report/index.ts';
+import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
+import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
+import { scenarioIdentity } from '../../scenario/index.ts';
+import { startCollector } from '../../observe/index.ts';
 import { currentCodeState, currentEnvironment } from './context.ts';
 
 export type HttpRunOptions = {
