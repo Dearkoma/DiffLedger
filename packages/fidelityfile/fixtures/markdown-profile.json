@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "markdown-to-json-v1",
+  "sourceFormat": "markdown",
+  "targetFormat": "json",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/links", "disposition": "flattened", "target": "links", "detail": "links become an array" },
+    { "source": "/headings", "disposition": "preserved", "target": "headings" },
+    { "source": "/images", "disposition": "flattened", "target": "images" },
+    { "source": "/styles", "disposition": "degraded", "target": "styles", "detail": "inline emphasis markers are flattened" },
+    { "source": "/raw-html", "disposition": "opaque", "target": "raw_html", "detail": "raw HTML is kept as opaque text" }
+  ]
+}

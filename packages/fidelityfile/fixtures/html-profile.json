@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "html-to-json-v1",
+  "sourceFormat": "html",
+  "targetFormat": "json",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/links", "disposition": "flattened", "target": "links" },
+    { "source": "/headings", "disposition": "preserved", "target": "headings" },
+    { "source": "/images", "disposition": "flattened", "target": "images" },
+    { "source": "/styles", "disposition": "degraded", "target": "styles" },
+    { "source": "/media", "disposition": "opaque", "target": "media", "detail": "media elements are not interpreted" }
+  ]
+}
