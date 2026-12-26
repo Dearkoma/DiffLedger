@@ -34,9 +34,22 @@ function kubectl(args: string[], cwd: string): string {
   return execFileSync('kubectl', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+async function fetchWithRetry(url: URL, init?: RequestInit): Promise<Response> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      last = error;
+      await new Promise((resolveWait) => setTimeout(resolveWait, 150));
+    }
+  }
+  throw last;
+}
+
 async function call(baseUrl: string, input: KubeInput): Promise<{ output: { status: number; body: unknown }; durationMs: number }> {
   const started = performance.now();
-  const response = await fetch(new URL(input.path, baseUrl), {
+  const response = await fetchWithRetry(new URL(input.path, baseUrl), {
     method: input.method,
     headers: input.body !== undefined ? { 'content-type': 'application/json' } : {},
     ...(input.method !== 'GET' && input.body !== undefined ? { body: typeof input.body === 'string' ? input.body : JSON.stringify(input.body) } : {}),
@@ -51,7 +64,7 @@ async function waitReady(url: string): Promise<void> {
   let last: unknown;
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
-      const response = await fetch(`${url}/health`);
+      const response = await fetchWithRetry(new URL('/health', url));
       if (response.ok) return;
     } catch (error) { last = error; }
     await new Promise((resolveWait) => setTimeout(resolveWait, 500));
