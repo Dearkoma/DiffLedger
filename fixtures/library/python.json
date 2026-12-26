@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "hash": "d3cb23828275c268eb5b36bba693950b9d05b28a2810da802ce039a3afd684e7",
+  "scenarios": [
+    {
+      "id": "price-ok",
+      "target": "library",
+      "input": {
+        "module": "examples/library-python/price.py",
+        "exportName": "get_price",
+        "args": [
+          1
+        ]
+      },
+      "normalization": []
+    },
+    {
+      "id": "price-error",
+      "target": "library",
+      "input": {
+        "module": "examples/library-python/price.py",
+        "exportName": "get_price",
+        "args": [
+          0
+        ]
+      },
+      "normalization": []
+    }
+  ]
+}

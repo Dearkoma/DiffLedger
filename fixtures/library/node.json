@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "hash": "d9197f23d46aeac759a9c7b2d349b3fde1c6715568ad8968412e4f4f8c4b4967",
+  "scenarios": [
+    {
+      "id": "price-ok",
+      "target": "library",
+      "input": {
+        "module": "examples/library-node/price.ts",
+        "exportName": "getPrice",
+        "args": [
+          1
+        ]
+      },
+      "normalization": []
+    },
+    {
+      "id": "price-error",
+      "target": "library",
+      "input": {
+        "module": "examples/library-node/price.ts",
+        "exportName": "getPrice",
+        "args": [
+          0
+        ]
+      },
+      "normalization": []
+    }
+  ]
+}

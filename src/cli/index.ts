@@ -6,6 +6,7 @@ import { parseRunReport } from '../report/index.ts';
 import { renderComparison, renderReport } from '../report/render.ts';
 import { runCliAnalysis } from '../run/cli/index.ts';
 import { runHttpAnalysis } from '../run/http/index.ts';
+import { runLibraryAnalysis } from '../run/library/index.ts';
 import { parseScenarioSet } from '../scenario/index.ts';
 
 function required(value: string | undefined, flag: string): string {
@@ -81,7 +82,19 @@ export async function run(argv: string[]): Promise<string> {
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
-  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli> [options]\n';
+  if (command === 'run-library') {
+    const report = await runLibraryAnalysis({
+      scenarioSet: parseScenarioSet(readFileSync(required(options.get('scenario'), '--scenario'), 'utf8')),
+      cwd: options.get('cwd') ?? process.cwd(),
+      out: required(options.get('out'), '--out'),
+      ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
+      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
+      samples: positiveInt(options.get('samples'), '--samples', 5),
+      language: (options.get('language') ?? 'node') as 'node' | 'python',
+    });
+    return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
+  }
+  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library> [options]\n';
   throw new TypeError(`unknown command: ${command}`);
 }
 
