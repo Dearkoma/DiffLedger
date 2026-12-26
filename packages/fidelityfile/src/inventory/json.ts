@@ -51,17 +51,8 @@ export function getPointer(record: Record<string, unknown>, pointer: string): un
   return current;
 }
 
-export function inventoryJson(text: string): JsonInventory {
-  const parsed = JSON.parse(text) as unknown;
-  let records: Record<string, unknown>[];
-  if (Array.isArray(parsed)) {
-    if (parsed.some((item) => !isRecord(item))) throw new TypeError('JSON to CSV expects an array of objects');
-    records = parsed as Record<string, unknown>[];
-  } else if (isRecord(parsed)) {
-    records = [parsed];
-  } else {
-    throw new TypeError('JSON to CSV expects an object or array of objects');
-  }
+export function inventoryRecords(recordsInput: Record<string, unknown>[]): JsonInventory {
+  const records = recordsInput;
   const entries = new Map<string, InventoryEntry>();
   for (const record of records) {
     const seen = new Set<string>();
@@ -76,4 +67,14 @@ export function inventoryJson(text: string): JsonInventory {
     });
   }
   return { records, entries };
+}
+
+export function inventoryJson(text: string): JsonInventory {
+  const parsed = JSON.parse(text) as unknown;
+  if (Array.isArray(parsed)) {
+    if (parsed.some((item) => !isRecord(item))) throw new TypeError('JSON to CSV expects an array of objects');
+    return inventoryRecords(parsed as Record<string, unknown>[]);
+  }
+  if (isRecord(parsed)) return inventoryRecords([parsed]);
+  throw new TypeError('JSON to CSV expects an object or array of objects');
 }

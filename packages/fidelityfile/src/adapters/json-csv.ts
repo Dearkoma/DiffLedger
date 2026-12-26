@@ -2,7 +2,7 @@ import { csvCell, csvInventory } from '../csv/index.ts';
 import { profileEquals, validateProfile } from '../mapping/index.ts';
 import { canonicalize, sha256Canonical, sha256Text } from '../report/canonical.ts';
 import type { FidelityEvent, FidelityReport, FidelityReportInput, MappingProfile, MappingRule, RoundTrip } from '../report/types.ts';
-import { getPointer, inventoryJson } from '../inventory/json.ts';
+import { getPointer, inventoryJson, inventoryRecords, type JsonInventory } from '../inventory/json.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -20,6 +20,22 @@ function encodeCell(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value);
+}
+
+function parseSource(inputText: string, sourceFormat: string): JsonInventory {
+  if (sourceFormat === 'json') return inventoryJson(inputText);
+  if (sourceFormat === 'jsonl') {
+    const records: Record<string, unknown>[] = [];
+    for (const [index, line] of inputText.split(/\r?\n/).entries()) {
+      if (line.trim() === '') continue;
+      const value = JSON.parse(line) as unknown;
+      if (!isRecord(value)) throw new TypeError(`JSONL line ${index + 1} must be an object`);
+      records.push(value);
+    }
+    if (records.length === 0) throw new TypeError('JSONL input has no records');
+    return inventoryRecords(records);
+  }
+  throw new TypeError(`unsupported source format for CSV conversion: ${sourceFormat}`);
 }
 
 function setPointer(target: Record<string, unknown>, pointer: string, value: unknown): void {
@@ -50,7 +66,7 @@ function decodeCell(cell: string, rule: MappingRule): unknown {
 
 function roundTripJsonCsv(inputText: string, output: string, profile: MappingProfile): RoundTrip {
   try {
-    const { records } = inventoryJson(inputText);
+    const { records } = parseSource(inputText, profile.sourceFormat);
     const { header, rows } = csvInventory(output);
     if (rows.length !== records.length) return { status: 'unverified', detail: 'CSV row count differs from source records' };
     const targetRules = profile.rules.filter((rule) => rule.target !== undefined);
@@ -87,8 +103,8 @@ export function buildJsonToCsvReport(inputText: string, profileInput: MappingPro
   report: FidelityReport;
 } {
   const profile = validateProfile(profileInput);
-  if (profile.sourceFormat !== 'json' || profile.targetFormat !== 'csv') {
-    throw new TypeError('this adapter requires sourceFormat=json and targetFormat=csv');
+  if ((profile.sourceFormat !== 'json' && profile.sourceFormat !== 'jsonl') || profile.targetFormat !== 'csv') {
+    throw new TypeError('this adapter requires sourceFormat=json or jsonl and targetFormat=csv');
   }
   for (const rule of profile.rules) {
     if (rule.target !== undefined && rule.disposition === 'removed') throw new TypeError(`removed rule ${rule.source} cannot have a target column`);
@@ -96,7 +112,7 @@ export function buildJsonToCsvReport(inputText: string, profileInput: MappingPro
       throw new TypeError(`rule ${rule.source} with disposition ${rule.disposition} requires a target`);
     }
   }
-  const { records, entries } = inventoryJson(inputText);
+  const { records, entries } = parseSource(inputText, profile.sourceFormat);
   const targetRules = profile.rules.filter((rule) => rule.target !== undefined);
   const header = targetRules.map((rule) => rule.target!);
   const lines = [header.map(csvCell).join(',')];
@@ -191,7 +207,7 @@ export function verifyBinding(value: unknown, evidence: VerifyEvidence): Fidelit
 export function verifyJsonToCsvReport(value: unknown, evidence: VerifyEvidence): FidelityReport {
   const report = verifyBinding(value, evidence);
   const profile = validateProfile(evidence.profile);
-  const { entries } = inventoryJson(evidence.input);
+  const { entries } = parseSource(evidence.input, profile.sourceFormat);
   const { header } = csvInventory(evidence.output);
   const events = new Map<string, FidelityEvent>();
   for (const event of report.events) {
@@ -239,6 +255,15 @@ export function verifyJsonToCsvReport(value: unknown, evidence: VerifyEvidence):
     if (roundTrip.status !== 'verified') throw new TypeError(`round-trip claim failed: ${roundTrip.detail ?? 'unknown'}`);
   }
   return report;
+}
+
+export function buildJsonlToCsvReport(inputText: string, profileInput: MappingProfile, options: BuildOptions = {}): {
+  output: string;
+  report: FidelityReport;
+} {
+  const profile = validateProfile(profileInput);
+  if (profile.sourceFormat !== 'jsonl') throw new TypeError('this adapter requires sourceFormat=jsonl');
+  return buildJsonToCsvReport(inputText, profile, options);
 }
 
 export function parseFidelityReport(text: string, evidence: VerifyEvidence): FidelityReport {

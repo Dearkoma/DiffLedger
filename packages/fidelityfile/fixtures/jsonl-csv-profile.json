@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "jsonl-to-csv-v1",
+  "sourceFormat": "jsonl",
+  "targetFormat": "csv",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/name", "disposition": "preserved", "target": "name", "valueType": "string" },
+    { "source": "/id", "disposition": "preserved", "target": "id", "valueType": "string" },
+    { "source": "/tags", "disposition": "flattened", "target": "tags", "valueType": "json" }
+  ]
+}
