@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "npm pack --dry-run",
+    "ci": "npm run check:deps && npm run typecheck && npm test && npm run build",
     "check:deps": "node scripts/check-deps.ts"
   },
   "engines": {

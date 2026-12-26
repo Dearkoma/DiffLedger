@@ -17,6 +17,7 @@
 
 | 检查 | 命令 | 什么时候跑 |
 |---|---|---|
+| 本地 CI | `npm run ci` | 推送前 / 远端不可用时 |
 | 依赖论证 | `npm run check:deps` | 每次改完 |
 | 类型检查 | `npm run typecheck` | 每次改完 |
 | 测试 | `npm test` | 每个任务收尾 |
