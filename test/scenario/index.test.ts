@@ -40,6 +40,13 @@ test('normalization rules are part of scenario identity', () => {
   assert.notEqual(validateScenarioSet(value).hash, validateScenarioSet(withoutRules).hash);
 });
 
+test('exported scenario sets round-trip and reject a mismatched stored hash', () => {
+  const exported = validateScenarioSet(validScenario());
+  assert.deepEqual(parseScenarioSet(JSON.stringify(exported)), exported);
+  const tampered = { ...exported, hash: '0'.repeat(64) };
+  assert.throws(() => validateScenarioSet(tampered), /hash does not match/);
+});
+
 test('scenario input rejects duplicate ids, missing input and unknown rules', () => {
   const duplicate = validScenario();
   duplicate.scenarios.push(duplicate.scenarios[0]!);

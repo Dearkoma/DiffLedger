@@ -51,7 +51,7 @@ function normalizationRule(value: unknown, label: string): NormalizationRule {
 
 export function validateScenarioSet(value: unknown): ScenarioSet {
   assertRecord(value, 'scenario set');
-  assertAllowedKeys(value, ['schemaVersion', 'scenarios'], 'scenario set');
+  assertAllowedKeys(value, ['schemaVersion', 'scenarios', 'hash'], 'scenario set');
   if (value.schemaVersion !== 1) throw new TypeError('scenario set.schemaVersion must be 1');
   if (!Array.isArray(value.scenarios) || value.scenarios.length === 0) {
     throw new TypeError('scenario set.scenarios must be a non-empty array');
@@ -74,7 +74,11 @@ export function validateScenarioSet(value: unknown): ScenarioSet {
     );
     return { id, target, input: structuredClone(input.input), normalization };
   });
-  return { schemaVersion: 1, hash: sha256Canonical({ schemaVersion: 1, scenarios }), scenarios };
+  const hash = sha256Canonical({ schemaVersion: 1, scenarios });
+  if (value.hash !== undefined && value.hash !== hash) {
+    throw new TypeError('scenario set.hash does not match scenarios');
+  }
+  return { schemaVersion: 1, hash, scenarios };
 }
 
 export function parseScenarioSet(text: string): ScenarioSet {
