@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "hash": "1e87b43945bf23efaf554a7331c42bae44a50bb07a3d10d2a0ded512697d1e1a",
+  "scenarios": [
+    {
+      "id": "web-order",
+      "target": "kubernetes",
+      "input": {
+        "service": "web",
+        "method": "GET",
+        "path": "/order"
+      },
+      "normalization": []
+    },
+    {
+      "id": "api-price",
+      "target": "kubernetes",
+      "input": {
+        "service": "api",
+        "method": "GET",
+        "path": "/price"
+      },
+      "normalization": []
+    }
+  ]
+}
