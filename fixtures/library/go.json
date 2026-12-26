@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "hash": "8853355012e519b202ff7a865d6dd87346a4b1643a5453820fdcf7708f10af57",
+  "scenarios": [
+    {
+      "id": "price-ok",
+      "target": "library",
+      "input": {
+        "module": "examples/library-go/price.go",
+        "exportName": "getPrice",
+        "args": [
+          1
+        ]
+      },
+      "normalization": []
+    },
+    {
+      "id": "price-error",
+      "target": "library",
+      "input": {
+        "module": "examples/library-go/price.go",
+        "exportName": "getPrice",
+        "args": [
+          0
+        ]
+      },
+      "normalization": []
+    }
+  ]
+}

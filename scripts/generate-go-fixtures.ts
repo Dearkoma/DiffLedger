@@ -1,0 +1,12 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { validateScenarioSet } from '../src/scenario/index.ts';
+
+const scenarioSet = validateScenarioSet({
+  schemaVersion: 1,
+  scenarios: [
+    { id: 'price-ok', target: 'library', input: { module: 'examples/library-go/price.go', exportName: 'getPrice', args: [1] }, normalization: [] },
+    { id: 'price-error', target: 'library', input: { module: 'examples/library-go/price.go', exportName: 'getPrice', args: [0] }, normalization: [] },
+  ],
+});
+mkdirSync('fixtures/library', { recursive: true });
+writeFileSync('fixtures/library/go.json', `${JSON.stringify(scenarioSet, null, 2)}\n`);

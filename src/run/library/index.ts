@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
@@ -10,7 +11,7 @@ import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment } from '../context.ts';
 
-export type LibraryLanguage = 'node' | 'python' | 'java';
+export type LibraryLanguage = 'node' | 'python' | 'java' | 'go';
 
 export type LibraryRunOptions = {
   scenarioSet: ScenarioSet;
@@ -49,13 +50,56 @@ function encodeJavaArg(value: unknown): string {
   throw new TypeError(`unsupported Java library argument: ${JSON.stringify(value)}`);
 }
 
-function sidecarInvocation(language: LibraryLanguage, input: LibraryInput): { command: string; args: string[] } {
-  if (language === 'node') return { command: process.execPath, args: [nodeSidecar] };
-  if (language === 'python') return { command: process.env.PYTHON ?? 'python', args: [pythonSidecar] };
+const goMain = `package main
+
+import (
+  "encoding/json"
+  "fmt"
+  "os"
+)
+
+func emit(payload map[string]any) {
+  data, _ := json.Marshal(payload)
+  fmt.Println(string(data))
+}
+
+func main() {
+  if len(os.Args) < 2 {
+    emit(map[string]any{"ok": false, "error": map[string]string{"name": "UsageError", "message": "missing export name"}, "sideEffects": []any{}})
+    return
+  }
+  value, err := Dispatch(os.Args[1], os.Args[2:])
+  if err != nil {
+    emit(map[string]any{"ok": false, "error": map[string]string{"name": "Error", "message": err.Error()}, "sideEffects": []any{}})
+    return
+  }
+  emit(map[string]any{"ok": true, "value": value, "sideEffects": []any{}})
+}
+`;
+
+type SidecarInvocation = { command: string; args: string[]; stdin: string; cwd?: string; cleanup?: () => void };
+
+function sidecarInvocation(language: LibraryLanguage, input: LibraryInput): SidecarInvocation {
+  if (language === 'node') return { command: process.execPath, args: [nodeSidecar], stdin: JSON.stringify(input) };
+  if (language === 'python') return { command: process.env.PYTHON ?? 'python', args: [pythonSidecar], stdin: JSON.stringify(input) };
   if (language === 'java') {
     return {
       command: process.env.JAVA ?? 'java',
       args: [javaSidecar, input.module, input.exportName, ...input.args.map(encodeJavaArg)],
+      stdin: '',
+    };
+  }
+  if (language === 'go') {
+    const directory = mkdtempSync(join(tmpdir(), 'impactdiff-go-'));
+    copyFileSync(input.module, join(directory, basename(input.module)));
+    writeFileSync(join(directory, 'main.go'), goMain);
+    writeFileSync(join(directory, 'go.mod'), 'module impactdiff-go-target\n\ngo 1.20\n');
+    return {
+      command: process.env.GO ?? 'go',
+      args: ['run', '.', input.exportName, ...input.args.map((value) => JSON.stringify(value))],
+      stdin: '',
+      cwd: directory,
+      cleanup: () => rmSync(directory, { recursive: true, force: true }),
     };
   }
   throw new TypeError(`unsupported library language: ${language}`);
@@ -88,7 +132,7 @@ async function invokeSidecar(
   const invocation = sidecarInvocation(language, input);
   return await new Promise((resolveCall) => {
     const child = spawn(invocation.command, invocation.args, {
-      cwd,
+      cwd: invocation.cwd ?? cwd,
       env: { ...process.env, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -100,6 +144,7 @@ async function invokeSidecar(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      invocation.cleanup?.();
       resolveCall({ result, durationMs: performance.now() - started, ...(failure ? { failure } : {}) });
     };
     const timer = setTimeout(() => {
@@ -128,13 +173,13 @@ async function invokeSidecar(
         finish(null, `sidecar returned invalid payload: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
-    child.stdin.end(language === 'java' ? '' : JSON.stringify(input));
+    child.stdin.end(invocation.stdin);
   });
 }
 
 export async function runLibraryAnalysis(options: LibraryRunOptions): Promise<RunReport> {
   const language = options.language ?? 'node';
-  if (language !== 'node' && language !== 'python' && language !== 'java') throw new TypeError(`unsupported library language: ${language}`);
+  if (language !== 'node' && language !== 'python' && language !== 'java' && language !== 'go') throw new TypeError(`unsupported library language: ${language}`);
   if (!Number.isInteger(options.warmup) || options.warmup < 0 || !Number.isInteger(options.samples) || options.samples < 1) {
     throw new TypeError('warmup must be non-negative and samples must be positive');
   }
