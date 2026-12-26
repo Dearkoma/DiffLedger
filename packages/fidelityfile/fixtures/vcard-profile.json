@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "vcard-to-json-v1",
+  "sourceFormat": "vcard",
+  "targetFormat": "json",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/VERSION", "disposition": "preserved", "target": "version" },
+    { "source": "/FN", "disposition": "preserved", "target": "fn" },
+    { "source": "/N", "disposition": "preserved", "target": "n" },
+    { "source": "/TEL", "disposition": "flattened", "target": "tel", "detail": "repeated fields become an array" },
+    { "source": "/TZ", "disposition": "preserved", "target": "tz" },
+    { "source": "/X-CUSTOM", "disposition": "opaque", "target": "x_custom", "detail": "custom extension is not interpreted" },
+    { "source": "/PHOTO", "disposition": "opaque", "target": "photo", "detail": "attachment bytes are not decoded" },
+    { "source": "/NOTE", "disposition": "removed", "detail": "notes intentionally excluded" }
+  ]
+}

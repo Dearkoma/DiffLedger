@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Ada Lovelace
+N:Lovelace;Ada;;;
+TEL:+4912345
+TEL:+4998765
+TZ:Europe/Berlin
+X-CUSTOM:kept-as-text
+PHOTO;ENCODING=b:AAAA
+NOTE:private
+END:VCARD

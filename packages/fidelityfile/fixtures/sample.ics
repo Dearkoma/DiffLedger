@@ -1,0 +1,12 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:event-1
+SUMMARY:Review
+DTSTART;TZID=Europe/Berlin:20260101T100000
+ATTENDEE:mailto:a@example.com
+ATTENDEE:mailto:b@example.com
+ATTACH:https://example.com/a.pdf
+X-CUSTOM:opaque-value
+END:VEVENT
+END:VCALENDAR

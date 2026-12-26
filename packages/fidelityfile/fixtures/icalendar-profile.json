@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "icalendar-to-json-v1",
+  "sourceFormat": "icalendar",
+  "targetFormat": "json",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/VERSION", "disposition": "preserved", "target": "version" },
+    { "source": "/UID", "disposition": "preserved", "target": "uid" },
+    { "source": "/SUMMARY", "disposition": "preserved", "target": "summary" },
+    { "source": "/DTSTART", "disposition": "degraded", "target": "dtstart", "detail": "timezone parameter is flattened into the value" },
+    { "source": "/ATTENDEE", "disposition": "flattened", "target": "attendee", "detail": "repeated attendees become an array" },
+    { "source": "/ATTACH", "disposition": "opaque", "target": "attach", "detail": "attachment is not decoded" },
+    { "source": "/X-CUSTOM", "disposition": "opaque", "target": "x_custom", "detail": "custom extension is not interpreted" }
+  ]
+}
