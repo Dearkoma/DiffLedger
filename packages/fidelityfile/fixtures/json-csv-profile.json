@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "json-to-csv-v1",
+  "sourceFormat": "json",
+  "targetFormat": "csv",
+  "version": "1.0.0",
+  "rules": [
+    { "source": "/name", "disposition": "preserved", "target": "name", "valueType": "string" },
+    { "source": "/id", "disposition": "preserved", "target": "id", "valueType": "string" },
+    { "source": "/profile/email", "disposition": "flattened", "target": "profile_email", "valueType": "string", "detail": "nested object flattened to one column" },
+    { "source": "/tags", "disposition": "flattened", "target": "tags", "valueType": "json", "detail": "array encoded as JSON text" },
+    { "source": "/note", "disposition": "degraded", "target": "note", "detail": "null and missing both become an empty CSV cell" },
+    { "source": "/internal", "disposition": "removed", "detail": "internal field intentionally excluded" }
+  ]
+}

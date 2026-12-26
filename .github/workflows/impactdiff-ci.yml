@@ -23,8 +23,11 @@ jobs:
       - run: npm ci
       - run: npm run check:deps
       - run: npm run typecheck
+      - run: npm run typecheck:fidelity
       - run: npm test
+      - run: npm run test:fidelity
       - run: npm run build
+      - run: npm --prefix packages/fidelityfile run build
 
   report-only:
     runs-on: ubuntu-latest

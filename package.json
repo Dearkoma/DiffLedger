@@ -22,7 +22,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "npm pack --dry-run",
-    "ci": "npm run check:deps && npm run typecheck && npm test && npm run build",
+    "ci": "npm run check:deps && npm run typecheck && npm run typecheck:fidelity && npm test && npm run test:fidelity && npm run build && npm --prefix packages/fidelityfile run build",
+    "typecheck:fidelity": "tsc -p packages/fidelityfile/tsconfig.json --noEmit",
+    "test:fidelity": "node --test \"packages/fidelityfile/test/**/*.test.ts\"",
     "check:deps": "node scripts/check-deps.ts"
   },
   "engines": {

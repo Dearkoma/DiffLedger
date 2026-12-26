@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Ada",
+    "id": "007",
+    "profile": { "email": "ada@example.com" },
+    "tags": ["a", "b"],
+    "note": null,
+    "internal": "secret",
+    "mystery": "not covered"
+  },
+  {
+    "name": "Lin",
+    "id": "008",
+    "profile": { "email": "lin@example.com" },
+    "tags": [],
+    "internal": "hidden"
+  }
+]
