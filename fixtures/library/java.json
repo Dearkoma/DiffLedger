@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "hash": "86b7b1a40e875de3c3f64f5220e63e1f34ca73b19f57ff478eaf1ecf1a17b3ca",
+  "scenarios": [
+    {
+      "id": "price-ok",
+      "target": "library",
+      "input": {
+        "module": "examples/library-java/Price.java",
+        "exportName": "getPrice",
+        "args": [
+          1
+        ]
+      },
+      "normalization": []
+    },
+    {
+      "id": "price-error",
+      "target": "library",
+      "input": {
+        "module": "examples/library-java/Price.java",
+        "exportName": "getPrice",
+        "args": [
+          0
+        ]
+      },
+      "normalization": []
+    }
+  ]
+}

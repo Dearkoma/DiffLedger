@@ -90,7 +90,7 @@ export async function run(argv: string[]): Promise<string> {
       ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
       warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
       samples: positiveInt(options.get('samples'), '--samples', 5),
-      language: (options.get('language') ?? 'node') as 'node' | 'python',
+      language: (options.get('language') ?? 'node') as 'node' | 'python' | 'java',
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }

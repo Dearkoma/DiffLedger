@@ -10,7 +10,7 @@ import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment } from '../context.ts';
 
-export type LibraryLanguage = 'node' | 'python';
+export type LibraryLanguage = 'node' | 'python' | 'java';
 
 export type LibraryRunOptions = {
   scenarioSet: ScenarioSet;
@@ -39,10 +39,25 @@ type SidecarResult = {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const nodeSidecar = fileURLToPath(new URL('../../../sidecars/node/index.ts', import.meta.url));
 const pythonSidecar = fileURLToPath(new URL('../../../sidecars/python/sidecar.py', import.meta.url));
+const javaSidecar = fileURLToPath(new URL('../../../sidecars/java/Sidecar.java', import.meta.url));
 
-function sidecarCommand(language: LibraryLanguage): { command: string; args: string[] } {
+function encodeJavaArg(value: unknown): string {
+  if (value === null) return 'z:null';
+  if (typeof value === 'number' && Number.isFinite(value)) return `n:${value}`;
+  if (typeof value === 'string') return `s:${value}`;
+  if (typeof value === 'boolean') return `b:${value}`;
+  throw new TypeError(`unsupported Java library argument: ${JSON.stringify(value)}`);
+}
+
+function sidecarInvocation(language: LibraryLanguage, input: LibraryInput): { command: string; args: string[] } {
   if (language === 'node') return { command: process.execPath, args: [nodeSidecar] };
   if (language === 'python') return { command: process.env.PYTHON ?? 'python', args: [pythonSidecar] };
+  if (language === 'java') {
+    return {
+      command: process.env.JAVA ?? 'java',
+      args: [javaSidecar, input.module, input.exportName, ...input.args.map(encodeJavaArg)],
+    };
+  }
   throw new TypeError(`unsupported library language: ${language}`);
 }
 
@@ -70,7 +85,7 @@ async function invokeSidecar(
   language: LibraryLanguage,
 ): Promise<{ result: SidecarResult | null; durationMs: number; failure?: string }> {
   const started = performance.now();
-  const invocation = sidecarCommand(language);
+  const invocation = sidecarInvocation(language, input);
   return await new Promise((resolveCall) => {
     const child = spawn(invocation.command, invocation.args, {
       cwd,
@@ -113,13 +128,13 @@ async function invokeSidecar(
         finish(null, `sidecar returned invalid payload: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
-    child.stdin.end(JSON.stringify(input));
+    child.stdin.end(language === 'java' ? '' : JSON.stringify(input));
   });
 }
 
 export async function runLibraryAnalysis(options: LibraryRunOptions): Promise<RunReport> {
   const language = options.language ?? 'node';
-  if (language !== 'node' && language !== 'python') throw new TypeError(`unsupported library language: ${language}`);
+  if (language !== 'node' && language !== 'python' && language !== 'java') throw new TypeError(`unsupported library language: ${language}`);
   if (!Number.isInteger(options.warmup) || options.warmup < 0 || !Number.isInteger(options.samples) || options.samples < 1) {
     throw new TypeError('warmup must be non-negative and samples must be positive');
   }
