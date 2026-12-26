@@ -8,7 +8,7 @@ import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportI
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
 import { startCollector } from '../../observe/index.ts';
-import { currentCodeState, currentEnvironment } from './context.ts';
+import { currentCodeState, currentEnvironment } from '../context.ts';
 
 export type HttpRunOptions = {
   scenarioSet: ScenarioSet;
