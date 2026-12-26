@@ -32,6 +32,18 @@ jobs:
       - run: npm run build
       - run: npm --prefix packages/fidelityfile run build
 
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/verify-compose.ts
+
   report-only:
     runs-on: ubuntu-latest
     timeout-minutes: 15

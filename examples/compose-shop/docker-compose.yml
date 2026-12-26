@@ -1,0 +1,16 @@
+services:
+  api:
+    build: ./api
+    environment:
+      VARIANT: "${VARIANT:-baseline}"
+    ports:
+      - "18082:3000"
+  web:
+    build: ./web
+    environment:
+      VARIANT: "${VARIANT:-baseline}"
+      API_URL: "http://api:3000"
+    depends_on:
+      - api
+    ports:
+      - "18081:3000"

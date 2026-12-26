@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "hash": "c95058120c74f328f98ae665f85f2326c091da5d207c149463838d83f91fc56c",
+  "scenarios": [
+    {
+      "id": "web-order",
+      "target": "compose",
+      "input": {
+        "service": "web",
+        "method": "GET",
+        "path": "/order"
+      },
+      "normalization": []
+    },
+    {
+      "id": "api-price",
+      "target": "compose",
+      "input": {
+        "service": "api",
+        "method": "GET",
+        "path": "/price"
+      },
+      "normalization": []
+    }
+  ]
+}
