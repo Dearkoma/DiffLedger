@@ -34,11 +34,13 @@ kind: Service
 metadata:
   name: api
 spec:
+  type: NodePort
   selector:
     app: api
   ports:
     - port: 3000
       targetPort: 3000
+      nodePort: 30081
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -72,8 +74,10 @@ kind: Service
 metadata:
   name: web
 spec:
+  type: NodePort
   selector:
     app: web
   ports:
     - port: 3000
       targetPort: 3000
+      nodePort: 30080

@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -99,26 +99,15 @@ function topPods(service: string, cwd: string): { cpuPct: number; memoryBytes: n
   return { cpuPct: cpu * 100, memoryBytes: memory };
 }
 
-function killPortForward(child: ChildProcess | undefined): void {
-  if (!child || child.exitCode !== null) return;
-  try { child.kill(); } catch (error) { process.stderr.write(`port-forward cleanup failed: ${String(error)}\n`); }
-}
-
 export async function runKubernetesAnalysis(options: KubernetesRunOptions): Promise<RunReport> {
   if (!Number.isInteger(options.warmup) || options.warmup < 0 || !Number.isInteger(options.samples) || options.samples < 1) {
     throw new TypeError('warmup must be non-negative and samples must be positive');
   }
   const manifest = resolve(options.cwd, options.manifest);
-  const forwards: ChildProcess[] = [];
   try {
     kubectl(['apply', '-f', manifest], options.cwd);
     for (const deployment of kubectl(['get', 'deployments', '-o', 'name'], options.cwd).split(/\r?\n/).filter(Boolean)) {
       kubectl(['rollout', 'status', deployment, '--timeout=120s'], options.cwd);
-    }
-    for (const [service, url] of Object.entries(options.services)) {
-      const localPort = new URL(url).port;
-      const child = spawn('kubectl', ['port-forward', `svc/${service}`, `${localPort}:3000`, '--address', '127.0.0.1'], { cwd: options.cwd, stdio: 'ignore' });
-      forwards.push(child);
     }
     for (const url of Object.values(options.services)) await waitReady(url);
     const observations: Observation[] = [];
@@ -178,7 +167,6 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
     return report;
   } finally {
-    for (const child of forwards) killPortForward(child);
     try {
       kubectl(['delete', '-f', manifest, '--ignore-not-found'], options.cwd);
     } catch (error) {

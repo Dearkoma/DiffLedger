@@ -59,7 +59,7 @@ jobs:
       - run: npm ci
       - run: go install sigs.k8s.io/kind@v0.24.0
       - run: echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
-      - run: kind create cluster --wait 120s
+      - run: kind create cluster --config kind-config.yaml --wait 120s
       - run: node scripts/verify-kubernetes.ts
       - if: always()
         run: kind delete cluster
