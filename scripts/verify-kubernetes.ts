@@ -7,6 +7,32 @@ import { compareReports } from '../src/compare/index.ts';
 import { runKubernetesAnalysis } from '../src/run/kubernetes/index.ts';
 import { parseScenarioSet } from '../src/scenario/index.ts';
 
+function diagnostics(): void {
+  for (const command of [
+    ['get', 'pods', '-o', 'wide'],
+    ['get', 'deployments', '-o', 'wide'],
+    ['logs', '-l', 'app=web', '--tail=100'],
+    ['logs', '-l', 'app=api', '--tail=100'],
+  ] as const) {
+    try {
+      process.stderr.write(`${execFileSync('kubectl', [...command], { encoding: 'utf8' })}\n`);
+    } catch (error) {
+      process.stderr.write(`diagnostic ${command.join(' ')} failed: ${String(error)}\n`);
+    }
+  }
+}
+
+process.on('uncaughtException', (error) => {
+  diagnostics();
+  process.stderr.write(`${String(error)}\n`);
+  process.exit(1);
+});
+process.on('unhandledRejection', (error) => {
+  diagnostics();
+  process.stderr.write(`${String(error)}\n`);
+  process.exit(1);
+});
+
 const directory = mkdtempSync(join(tmpdir(), 'impactdiff-k8s-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/kubernetes/scenarios.json', 'utf8'));
 const baselineServices = { web: 'http://127.0.0.1:18091', api: 'http://127.0.0.1:18092' };

@@ -8,8 +8,14 @@ createServer(async (request, response) => {
     return;
   }
   if (request.url === '/order') {
-    const data = await fetch(`${api}/price`).then((result) => result.json());
-    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ web: variant, price: data.price }));
+    try {
+      const upstream = await fetch(`${api}/price`);
+      if (!upstream.ok) throw new Error(`api returned ${upstream.status}`);
+      const data = await upstream.json();
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ web: variant, price: data.price }));
+    } catch (error) {
+      response.writeHead(502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: String(error) }));
+    }
     return;
   }
   response.writeHead(404).end('{"error":"not found"}');

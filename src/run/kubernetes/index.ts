@@ -52,6 +52,17 @@ function callInPod(service: string, input: KubeInput, cwd: string): { output: { 
   return { output: { status: parsed.status, body: parsedBody }, durationMs: performance.now() - started };
 }
 
+async function callWithRetry(service: string, input: KubeInput, cwd: string): Promise<{ output: { status: number; body: unknown }; durationMs: number }> {
+  try {
+    return callInPod(service, input, cwd);
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status !== 137) throw error;
+    await waitReady(service, cwd);
+    return callInPod(service, input, cwd);
+  }
+}
+
 async function waitReady(service: string, cwd: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
@@ -110,12 +121,12 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     for (const scenario of options.scenarioSet.scenarios) {
       const input = readInput(scenario.input, scenario.id);
       if (!options.services[input.service]) throw new TypeError(`no service configured for ${input.service}`);
-      const observed = callInPod(input.service, input, options.cwd);
+      const observed = await callWithRetry(input.service, input, options.cwd);
       observations.push({ scenarioId: scenario.id, inputHash: scenarioIdentity(scenario).inputHash, state: 'observed', output: { service: input.service, ...observed.output }, sideEffects: [] });
-      for (let index = 0; index < options.warmup; index += 1) callInPod(input.service, input, options.cwd);
+      for (let index = 0; index < options.warmup; index += 1) await callWithRetry(input.service, input, options.cwd);
       const times: number[] = [];
       for (let index = 0; index < options.samples; index += 1) {
-        times.push(callInPod(input.service, input, options.cwd).durationMs);
+        times.push((await callWithRetry(input.service, input, options.cwd)).durationMs);
         for (const service of Object.keys(options.services)) {
           try {
             const stats = topPods(service, options.cwd);

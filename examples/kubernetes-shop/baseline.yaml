@@ -28,6 +28,12 @@ spec:
                 name: variant-config
           ports:
             - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 1
+            periodSeconds: 2
 ---
 apiVersion: v1
 kind: Service
@@ -68,6 +74,12 @@ spec:
                 name: variant-config
           ports:
             - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 1
+            periodSeconds: 2
 ---
 apiVersion: v1
 kind: Service
