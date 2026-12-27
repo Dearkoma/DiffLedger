@@ -57,6 +57,7 @@ export async function startWorkbench(options: WorkbenchOptions, port = 0): Promi
       if (request.method === 'GET' && url.pathname === '/api/health') return send(200, { ok: true });
       if (request.method === 'GET' && url.pathname === '/api/reports') return send(200, listJson(reportsDir));
       if (request.method === 'GET' && url.pathname === '/api/fidelity') return send(200, listJson(fidelityDir));
+      if (request.method === 'GET' && url.pathname === '/api/hardware-links') return send(200, listJson(join(dataDir, 'hardware-links')));
       if (request.method === 'GET' && url.pathname === '/api/run/status') return send(200, { state: run.state, ...(run.reportFile ? { reportFile: run.reportFile } : {}), ...(run.error ? { error: run.error } : {}) });
       if (request.method === 'POST' && url.pathname === '/api/run/stop') {
         if (run.child && run.child.exitCode === null) run.child.kill();
