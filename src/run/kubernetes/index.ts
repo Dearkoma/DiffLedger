@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -34,42 +34,34 @@ function kubectl(args: string[], cwd: string): string {
   return execFileSync('kubectl', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-async function fetchWithRetry(url: URL, init?: RequestInit): Promise<Response> {
-  let last: unknown;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    try {
-      return await fetch(url, init);
-    } catch (error) {
-      last = error;
-      await new Promise((resolveWait) => setTimeout(resolveWait, 150));
-    }
-  }
-  throw last;
+function podFor(service: string, cwd: string): string {
+  const name = kubectl(['get', 'pod', '-l', `app=${service}`, '-o', 'jsonpath={.items[0].metadata.name}'], cwd);
+  if (!name) throw new TypeError(`no pod found for service ${service}`);
+  return name;
 }
 
-async function call(baseUrl: string, input: KubeInput): Promise<{ output: { status: number; body: unknown }; durationMs: number }> {
+function callInPod(service: string, input: KubeInput, cwd: string): { output: { status: number; body: unknown }; durationMs: number } {
   const started = performance.now();
-  const response = await fetchWithRetry(new URL(input.path, baseUrl), {
-    method: input.method,
-    headers: input.body !== undefined ? { 'content-type': 'application/json' } : {},
-    ...(input.method !== 'GET' && input.body !== undefined ? { body: typeof input.body === 'string' ? input.body : JSON.stringify(input.body) } : {}),
-  });
-  const text = await response.text();
-  let body: unknown = text;
-  try { body = JSON.parse(text); } catch { body = text; }
-  return { output: { status: response.status, body }, durationMs: performance.now() - started };
+  const path = JSON.stringify(input.path);
+  const body = input.body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(input.body));
+  const script = `fetch('http://127.0.0.1:3000'+${path},{method:${JSON.stringify(input.method)},headers:{'content-type':'application/json'},body:${body}}).then(async r=>process.stdout.write(JSON.stringify({status:r.status,text:await r.text()}))).catch(e=>{console.error(String(e));process.exit(1)})`;
+  const output = kubectl(['exec', podFor(service, cwd), '--', 'node', '-e', script], cwd);
+  const parsed = JSON.parse(output) as { status: number; text: string };
+  let parsedBody: unknown = parsed.text;
+  try { parsedBody = JSON.parse(parsed.text); } catch { parsedBody = parsed.text; }
+  return { output: { status: parsed.status, body: parsedBody }, durationMs: performance.now() - started };
 }
 
-async function waitReady(url: string): Promise<void> {
-  let last: unknown;
+async function waitReady(service: string, cwd: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
-      const response = await fetchWithRetry(new URL('/health', url));
-      if (response.ok) return;
-    } catch (error) { last = error; }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+      kubectl(['exec', podFor(service, cwd), '--', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], cwd);
+      return;
+    } catch {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+    }
   }
-  throw new TypeError(`kubernetes service did not become ready: ${String(last)}`);
+  throw new TypeError(`kubernetes service did not become ready: ${service}`);
 }
 
 function parseCpu(value: string): number {
@@ -104,21 +96,12 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     throw new TypeError('warmup must be non-negative and samples must be positive');
   }
   const manifest = resolve(options.cwd, options.manifest);
-  const forwards: ChildProcess[] = [];
   try {
     kubectl(['apply', '-f', manifest], options.cwd);
     for (const deployment of kubectl(['get', 'deployments', '-o', 'name'], options.cwd).split(/\r?\n/).filter(Boolean)) {
       kubectl(['rollout', 'status', deployment, '--timeout=120s'], options.cwd);
     }
-    for (const [service, url] of Object.entries(options.services)) {
-      const localPort = new URL(url).port;
-      const child = spawn('kubectl', ['port-forward', `svc/${service}`, `${localPort}:3000`, '--address', '127.0.0.1'], {
-        cwd: options.cwd,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      forwards.push(child);
-    }
-    for (const url of Object.values(options.services)) await waitReady(url);
+    for (const service of Object.keys(options.services)) await waitReady(service, options.cwd);
     const observations: Observation[] = [];
     const performanceSeries: PerformanceSeries[] = [];
     const coverageGaps: CoverageGap[] = [];
@@ -126,14 +109,13 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     let metricsUnavailable: string | undefined;
     for (const scenario of options.scenarioSet.scenarios) {
       const input = readInput(scenario.input, scenario.id);
-      const baseUrl = options.services[input.service];
-      if (!baseUrl) throw new TypeError(`no service URL for ${input.service}`);
-      const observed = await call(baseUrl, input);
+      if (!options.services[input.service]) throw new TypeError(`no service configured for ${input.service}`);
+      const observed = callInPod(input.service, input, options.cwd);
       observations.push({ scenarioId: scenario.id, inputHash: scenarioIdentity(scenario).inputHash, state: 'observed', output: { service: input.service, ...observed.output }, sideEffects: [] });
-      for (let index = 0; index < options.warmup; index += 1) await call(baseUrl, input);
+      for (let index = 0; index < options.warmup; index += 1) callInPod(input.service, input, options.cwd);
       const times: number[] = [];
       for (let index = 0; index < options.samples; index += 1) {
-        times.push((await call(baseUrl, input)).durationMs);
+        times.push(callInPod(input.service, input, options.cwd).durationMs);
         for (const service of Object.keys(options.services)) {
           try {
             const stats = topPods(service, options.cwd);
@@ -176,11 +158,6 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
     return report;
   } finally {
-    for (const child of forwards) {
-      if (child.exitCode === null) {
-        try { child.kill(); } catch (error) { process.stderr.write(`kubernetes port-forward cleanup failed: ${String(error)}\n`); }
-      }
-    }
     try {
       kubectl(['delete', '-f', manifest, '--ignore-not-found'], options.cwd);
     } catch (error) {
