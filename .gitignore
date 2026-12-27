@@ -3,6 +3,7 @@ coverage/
 *.log
 __pycache__/
 *.pyc
+examples/cli-tool/out/
 .impactdiff/
 .DS_Store
 Thumbs.db
