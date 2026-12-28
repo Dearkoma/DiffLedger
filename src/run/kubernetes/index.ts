@@ -210,14 +210,34 @@ function serviceConfigs(options: KubernetesRunOptions): Map<string, ServiceConfi
 function hostGateway(): string {
   if (process.platform !== 'linux') return 'host.docker.internal';
   try {
-    const output = execFileSync('docker', ['network', 'inspect', 'kind', '--format', '{{(index .IPAM.Config 0).Gateway}}'], {
+    const output = execFileSync('docker', ['network', 'inspect', 'kind', '--format', '{{range .IPAM.Config}}{{.Gateway}} {{end}}'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-    return output.length > 0 ? output : 'host.docker.internal';
+    const gateways = output.split(/\s+/).filter(Boolean);
+    return gateways.find((gateway) => /^\d{1,3}(\.\d{1,3}){3}$/.test(gateway)) ?? gateways[0] ?? 'host.docker.internal';
   } catch {
     return 'host.docker.internal';
   }
+}
+
+async function waitForServiceEndpoints(services: string[], cwd: string): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const ready = services.every((service) => {
+      try {
+        const addresses = kubectl(['get', 'endpoints', service, '-o', 'jsonpath={.subsets[*].addresses[*].ip}'], cwd);
+        return addresses.split(/\s+/).filter(Boolean).length > 0;
+      } catch {
+        return false;
+      }
+    });
+    if (ready) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+      return;
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 200));
+  }
+  throw new TypeError(`kubernetes services did not expose ready endpoints: ${services.join(', ')}`);
 }
 
 async function assertNoResiduals(manifest: string, cwd: string, services: string[]): Promise<void> {
@@ -251,6 +271,7 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
     for (const deployment of deployments) {
       kubectl(['rollout', 'status', deployment, '--timeout=120s'], options.cwd);
     }
+    await waitForServiceEndpoints([...configs.keys()], options.cwd);
     for (const [service, config] of configs) {
       const forward = await startPortForward(service, config.port, options.cwd);
       forwards.set(service, forward);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -15,21 +15,17 @@ import { startWorkbench } from '../../src/workbench/server.ts';
 import { buildJsonToCsvReport } from '../../packages/fidelityfile/src/adapters/json-csv.ts';
 import { parseProfile } from '../../packages/fidelityfile/src/mapping/index.ts';
 
-function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
+async function freePorts(count: number): Promise<number[]> {
+  const servers = await Promise.all(Array.from({ length: count }, () => new Promise<ReturnType<typeof createServer>>((resolveServer, reject) => {
     const server = createServer();
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (typeof address !== 'object' || address === null) {
-        server.close();
-        reject(new TypeError('no listen address'));
-        return;
-      }
-      const { port } = address;
-      server.close((error) => error ? reject(error) : resolvePort(port));
-    });
-  });
+    server.listen(0, '127.0.0.1', () => resolveServer(server));
+  })));
+  const ports = servers.map((server) => (server.address() as AddressInfo).port);
+  await Promise.all(servers.map((server) => new Promise<void>((resolveClose, reject) => {
+    server.close((error) => error ? reject(error) : resolveClose());
+  })));
+  return ports;
 }
 
 test('CLI, HTTP, all library languages, report rendering and workbench views agree on the same evidence', async () => {
@@ -62,8 +58,7 @@ test('CLI, HTTP, all library languages, report rendering and workbench views agr
     assert.ok(cliComparison.behavior.changes.find((change) => change.scenarioId === 'run-cli')?.paths.includes('/stdout'));
 
     const httpScenario = parseScenarioSet(readFileSync('fixtures/http/scenarios.json', 'utf8'));
-    const httpBaselinePort = await freePort();
-    const httpChangedPort = await freePort();
+    const [httpBaselinePort, httpChangedPort] = await freePorts(2);
     const httpBaseline = await runHttpAnalysis({
       scenarioSet: httpScenario,
       baseUrl: `http://127.0.0.1:${httpBaselinePort}`,
@@ -91,7 +86,12 @@ test('CLI, HTTP, all library languages, report rendering and workbench views agr
     comparisons.push(['http', httpComparison]);
     assert.equal(httpComparison.behavior.status, 'changed');
     const changedHttpIds = new Set(httpComparison.behavior.changes.map((change) => change.scenarioId));
-    for (const scenario of httpScenario.scenarios) assert.ok(changedHttpIds.has(scenario.id), `HTTP scenario ${scenario.id} must expose its planted change`);
+    for (const scenario of httpScenario.scenarios) {
+      assert.ok(
+        changedHttpIds.has(scenario.id),
+        `HTTP scenario ${scenario.id} (${JSON.stringify(scenario.input)}) must expose its planted change; changes=${JSON.stringify(httpComparison.behavior.changes)} baseline=${JSON.stringify(httpBaseline.observations.find((item) => item.scenarioId === scenario.id))} current=${JSON.stringify(httpChanged.observations.find((item) => item.scenarioId === scenario.id))}`,
+      );
+    }
 
     for (const language of ['node', 'python', 'java', 'go'] as const) {
       const scenarioSet = parseScenarioSet(readFileSync(`fixtures/library/${language}.json`, 'utf8'));

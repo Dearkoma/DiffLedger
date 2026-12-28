@@ -85,9 +85,20 @@ try {
   }
   assert.ok(current.coverageGaps.some((gap) => gap.kind === 'metric-unavailable'));
   const webObservation = current.observations.find((observation) => observation.scenarioId === 'web-order');
-  assert.ok(webObservation?.sideEffects?.some((event) => event.kind === 'external-request'));
   const apiObservation = current.observations.find((observation) => observation.scenarioId === 'api-price');
-  assert.ok(apiObservation?.sideEffects?.some((event) => event.kind === 'sql'));
+  try {
+    assert.ok(webObservation?.sideEffects?.some((event) => event.kind === 'external-request'));
+    assert.ok(apiObservation?.sideEffects?.some((event) => event.kind === 'sql'));
+  } catch (error) {
+    process.stderr.write(`${JSON.stringify({
+      changes: result.behavior.changes,
+      baselineObservations: baseline.observations,
+      currentObservations: current.observations,
+      baselineCoverageGaps: baseline.coverageGaps,
+      currentCoverageGaps: current.coverageGaps,
+    }, null, 2)}\n`);
+    throw error;
+  }
 
   const noMetrics = await runKubernetesAnalysis({
     scenarioSet: scenarios,
