@@ -8,6 +8,7 @@ export type EnvironmentFingerprint = {
   cpuCount: number;
   memoryBytes: number;
   resourceLimits: Record<string, string | number>;
+  toolchains?: Record<string, string>;
   datasetHash: string;
   measurementHash: string;
 };

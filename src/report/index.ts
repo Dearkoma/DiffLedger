@@ -30,6 +30,12 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
   for (const key of ['os', 'arch', 'runtime', 'cpuModel', 'cpuCount', 'memoryBytes', 'resourceLimits', 'datasetHash', 'measurementHash']) {
     if (!Object.hasOwn(value.environment, key)) throw new TypeError(`environment missing ${key}`);
   }
+  if (value.environment.toolchains !== undefined) {
+    assertRecord(value.environment.toolchains, 'run report.environment.toolchains');
+    for (const [name, version] of Object.entries(value.environment.toolchains)) {
+      if (typeof version !== 'string' || version.length === 0) throw new TypeError(`environment.toolchains.${name} must be a non-empty string`);
+    }
+  }
   if (!Array.isArray(value.observations)) throw new TypeError('observations must be an array');
   const scenarios = new Map(report.scenarioSet.scenarios.map((scenario) => [scenario.id, scenario]));
   for (const observation of report.observations) {

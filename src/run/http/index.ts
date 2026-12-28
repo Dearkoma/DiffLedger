@@ -8,7 +8,7 @@ import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportI
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
 import { startCollector } from '../../observe/index.ts';
-import { currentCodeState, currentEnvironment } from '../context.ts';
+import { currentCodeState, currentEnvironment, toolchainsForCommands } from '../context.ts';
 
 export type HttpRunOptions = {
   scenarioSet: ScenarioSet;
@@ -182,7 +182,9 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
       createdAt: new Date().toISOString(),
       code: currentCodeState(options.cwd),
       scenarioSet: options.scenarioSet,
-      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash),
+      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash, {
+        toolchains: toolchainsForCommands(options.command ? [options.command] : []),
+      }),
       observations,
       performance: performanceSeries,
       observer: { name: 'impactdiff-http', version: '1', config: measurement },

@@ -7,7 +7,7 @@ import { hashEvidence, sealRunReport } from '../../report/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
-import { currentCodeState, currentEnvironment } from '../context.ts';
+import { currentCodeState, currentEnvironment, detectToolchains } from '../context.ts';
 
 export type ComposeRunOptions = {
   scenarioSet: ScenarioSet;
@@ -147,7 +147,9 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
       createdAt: new Date().toISOString(),
       code: currentCodeState(options.cwd),
       scenarioSet: options.scenarioSet,
-      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash),
+      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash, {
+        toolchains: detectToolchains(['docker', 'docker-compose']),
+      }),
       observations,
       performance: performanceSeries,
       observer: { name: 'impactdiff-compose', version: '1', config: measurement },

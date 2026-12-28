@@ -157,10 +157,25 @@ function gapsForUnknown(observation: Observation): CoverageGap {
   };
 }
 
+const comparabilityKeys: ReadonlyArray<keyof RunReport['environment']> = [
+  'os',
+  'arch',
+  'runtime',
+  'cpuModel',
+  'cpuCount',
+  'memoryBytes',
+  'resourceLimits',
+  'datasetHash',
+  'measurementHash',
+];
+
 function environmentReasons(baseline: RunReport, current: RunReport): string[] {
   const reasons: string[] = [];
-  for (const key of Object.keys(baseline.environment) as Array<keyof RunReport['environment']>) {
+  for (const key of comparabilityKeys) {
     if (canonicalize(baseline.environment[key]) !== canonicalize(current.environment[key])) reasons.push(`environment.${key}`);
+  }
+  if (canonicalize(baseline.environment.toolchains ?? {}) !== canonicalize(current.environment.toolchains ?? {})) {
+    reasons.push('environment.toolchains');
   }
   if (canonicalize(baseline.observer) !== canonicalize(current.observer)) reasons.push('observer configuration');
   return reasons;
@@ -282,7 +297,7 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
         reasons.push(`measurement configuration differs for ${before.scenarioId} ${before.metric}`);
       }
       comparisons.push(comparison);
-      if (comparison.status === 'changed' || comparison.status === 'uncertain') {
+      if (comparison.status === 'changed') {
         percentChanges.push({
           scenarioId: before.scenarioId,
           metric: before.metric,

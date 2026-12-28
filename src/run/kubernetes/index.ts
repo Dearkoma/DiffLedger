@@ -7,7 +7,7 @@ import { hashEvidence, sealRunReport } from '../../report/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
-import { currentCodeState, currentEnvironment } from '../context.ts';
+import { currentCodeState, currentEnvironment, detectToolchains } from '../context.ts';
 
 export type KubernetesRunOptions = {
   scenarioSet: ScenarioSet;
@@ -157,7 +157,9 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
       createdAt: new Date().toISOString(),
       code: currentCodeState(options.cwd),
       scenarioSet: options.scenarioSet,
-      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash),
+      environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash, {
+        toolchains: detectToolchains(['kubectl', 'node']),
+      }),
       observations,
       performance: performanceSeries,
       observer: { name: 'impactdiff-kubernetes', version: '1', config: measurement },

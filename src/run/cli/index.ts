@@ -7,7 +7,7 @@ import { hashEvidence, sealRunReport } from '../../report/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity } from '../../scenario/index.ts';
-import { currentCodeState, currentEnvironment } from '../context.ts';
+import { currentCodeState, currentEnvironment, toolchainsForCommands } from '../context.ts';
 
 export type CliRunOptions = {
   scenarioSet: ScenarioSet;
@@ -158,8 +158,10 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
   }
   const observations: Observation[] = [];
   const performanceSeries: PerformanceSeries[] = [];
+  const commands: string[] = [];
   for (const scenario of options.scenarioSet.scenarios) {
     const value = readInput(scenario);
+    commands.push(value.command);
     const watchDir = value.watchDir ? resolve(options.cwd, value.watchDir) : undefined;
     const before = watchDir ? snapshot(watchDir) : undefined;
     const result = await runCommand(value, options.cwd, options.env ?? {});
@@ -201,7 +203,9 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
     createdAt: new Date().toISOString(),
     code: currentCodeState(options.cwd),
     scenarioSet: options.scenarioSet,
-    environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash),
+    environment: currentEnvironment(options.cwd, measurement, options.scenarioSet.hash, {
+      toolchains: toolchainsForCommands(commands),
+    }),
     observations,
     performance: performanceSeries,
     observer: { name: 'impactdiff-cli', version: '1', config: measurement },
