@@ -25,6 +25,7 @@
     "ci": "npm run check:deps && npm run typecheck && npm run typecheck:fidelity && npm test && npm run test:fidelity && npm run build && npm --prefix packages/fidelityfile run build",
     "typecheck:fidelity": "tsc -p packages/fidelityfile/tsconfig.json --noEmit",
     "test:fidelity": "node --test \"packages/fidelityfile/test/**/*.test.ts\"",
+    "test:desktop": "node --test \"test/desktop/*.test.ts\"",
     "check:deps": "node scripts/check-deps.ts",
     "progress": "node scripts/progress.ts"
   },
