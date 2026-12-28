@@ -65,7 +65,7 @@ test('CLI builds, verifies and summarizes all built-in formats with matching mac
 
 test('every command in packages/fidelityfile/README.md runs verbatim', () => {
   const readme = readFileSync(join(root, 'README.md'), 'utf8');
-  const blocks = [...readme.matchAll(/```bash\n([\s\S]*?)```/g)].map((match) => match[1]!);
+  const blocks = [...readme.matchAll(/```bash\r?\n([\s\S]*?)```/g)].map((match) => match[1]!);
   assert.ok(blocks.length > 0);
   const outDir = join(root, 'out');
   try {

@@ -64,8 +64,19 @@ try {
   });
   const result = compareReports(baseline, current);
   const changes = new Map(result.behavior.changes.map((change) => [change.scenarioId, change.paths]));
-  assert.ok(changes.get('web-order')?.includes('/body/price'));
-  assert.ok(changes.get('api-price')?.includes('/body/price'));
+  try {
+    assert.ok(changes.get('web-order')?.includes('/body/price'));
+    assert.ok(changes.get('api-price')?.includes('/body/price'));
+  } catch (error) {
+    process.stderr.write(`${JSON.stringify({
+      changes: result.behavior.changes,
+      baselineObservations: baseline.observations,
+      currentObservations: current.observations,
+      baselineCoverageGaps: baseline.coverageGaps,
+      currentCoverageGaps: current.coverageGaps,
+    }, null, 2)}\n`);
+    throw error;
+  }
   for (const series of current.performance) {
     if (series.metric === 'cpuPct' || series.metric === 'memoryBytes') {
       assert.ok(typeof series.service === 'string' && series.service.length > 0, 'resource series must have a structured service');
