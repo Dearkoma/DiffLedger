@@ -74,3 +74,19 @@ jobs:
       - run: npm run check:deps
       - run: node --test "test/report/*.test.ts" "test/compare/*.test.ts"
       - run: node src/cli/index.ts compare --baseline fixtures/reports/baseline.json --current fixtures/reports/current.json --json
+
+  no-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check:deps
+      - run: npm run typecheck
+      - run: npm run test:no-upload
+      - name: Loopback-only egress check
+        run: sudo env "PATH=$PATH" unshare -n sh -c 'ip link set lo up && node --test "test/no-upload/*.test.ts"'
