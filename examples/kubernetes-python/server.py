@@ -1,8 +1,12 @@
 import json
 import os
+import signal
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 VARIANT = "changed" if os.environ.get("VARIANT") == "changed" else "baseline"
+
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -4,8 +4,6 @@ services:
     environment:
       VARIANT: "${VARIANT:-baseline}"
       IMPACTDIFF_OBSERVATION_URL: "${IMPACTDIFF_OBSERVATION_URL:-}"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "18082:3000"
   web:
@@ -14,8 +12,6 @@ services:
       VARIANT: "${VARIANT:-baseline}"
       API_URL: "http://api:3000"
       IMPACTDIFF_OBSERVATION_URL: "${IMPACTDIFF_OBSERVATION_URL:-}"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       - api
     ports:

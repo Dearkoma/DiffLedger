@@ -61,9 +61,20 @@ function kubectl(args: string[], cwd: string): string {
 }
 
 function podFor(service: string, cwd: string): string {
-  const name = kubectl(['get', 'pod', '-l', `app=${service}`, '-o', 'jsonpath={.items[0].metadata.name}'], cwd);
-  if (!name) throw new TypeError(`no pod found for service ${service}`);
-  return name;
+  const raw = kubectl(['get', 'pods', '-l', `app=${service}`, '-o', 'json'], cwd);
+  const parsed = JSON.parse(raw) as {
+    items?: Array<{
+      metadata?: { name?: string; deletionTimestamp?: string };
+      status?: { phase?: string; conditions?: Array<{ type?: string; status?: string }> };
+    }>;
+  };
+  const pod = (parsed.items ?? []).find((item) =>
+    item.metadata?.name !== undefined
+    && item.metadata.deletionTimestamp === undefined
+    && item.status?.phase === 'Running'
+    && item.status.conditions?.some((condition) => condition.type === 'Ready' && condition.status === 'True'));
+  if (!pod?.metadata?.name) throw new TypeError(`no ready pod found for service ${service}`);
+  return pod.metadata.name;
 }
 
 function stopChild(child: ChildProcess | undefined): void {
@@ -197,6 +208,7 @@ function serviceConfigs(options: KubernetesRunOptions): Map<string, ServiceConfi
 }
 
 function hostGateway(): string {
+  if (process.platform !== 'linux') return 'host.docker.internal';
   try {
     const output = execFileSync('docker', ['network', 'inspect', 'kind', '--format', '{{(index .IPAM.Config 0).Gateway}}'], {
       encoding: 'utf8',
@@ -209,7 +221,7 @@ function hostGateway(): string {
 }
 
 async function assertNoResiduals(manifest: string, cwd: string, services: string[]): Promise<void> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
     const objects = kubectl(['get', '-f', manifest, '-o', 'name', '--ignore-not-found=true'], cwd);
     const pods = services.flatMap((service) => kubectl(['get', 'pods', '-l', `app=${service}`, '-o', 'name', '--ignore-not-found=true'], cwd)
       .split(/\r?\n/)

@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { missingEvidenceGaps, startCollector } from '../../observe/index.ts';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
@@ -120,6 +121,14 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
   const serviceNames = Object.keys(options.services);
   for (const name of serviceNames) if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new TypeError(`invalid service name: ${name}`);
   const compose = ['compose', '-f', composeFile];
+  let overrideDirectory: string | undefined;
+  if (process.platform === 'linux') {
+    overrideDirectory = mkdtempSync(join(tmpdir(), 'impactdiff-compose-'));
+    const overrideFile = join(overrideDirectory, 'compose.override.yml');
+    const services = serviceNames.map((name) => `  ${name}:\n    extra_hosts:\n      - "host.docker.internal:host-gateway"`).join('\n');
+    writeFileSync(overrideFile, `services:\n${services}\n`);
+    compose.push('-f', overrideFile);
+  }
   const collectMetrics = options.collectMetrics !== false;
   const collector = await startCollector('0.0.0.0');
   const dockerEnv = { ...env, IMPACTDIFF_OBSERVATION_URL: `http://host.docker.internal:${new URL(collector.url).port}` };
@@ -252,6 +261,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
       process.stderr.write(`impactdiff compose cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`);
     } finally {
       await collector.close();
+      if (overrideDirectory !== undefined) rmSync(overrideDirectory, { recursive: true, force: true });
     }
   }
 }

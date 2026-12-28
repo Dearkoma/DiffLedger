@@ -12,6 +12,7 @@ spec:
       labels:
         app: pyapi
     spec:
+      terminationGracePeriodSeconds: 5
       containers:
         - name: pyapi
           image: impactdiff-example-python:local

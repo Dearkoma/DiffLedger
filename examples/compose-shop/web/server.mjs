@@ -4,6 +4,8 @@ const variant = process.env.VARIANT === 'changed' ? 'changed' : 'baseline';
 const api = process.env.API_URL ?? 'http://api:3000';
 const observationUrl = process.env.IMPACTDIFF_OBSERVATION_URL;
 
+process.on('SIGTERM', () => process.exit(0));
+
 async function observe(event) {
   if (!observationUrl) return;
   try {

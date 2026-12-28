@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 const variant = process.env.VARIANT === 'changed' ? 'changed' : 'baseline';
 const observationUrl = process.env.IMPACTDIFF_OBSERVATION_URL;
 
+process.on('SIGTERM', () => process.exit(0));
+
 async function observe(event) {
   if (!observationUrl) return;
   try {
