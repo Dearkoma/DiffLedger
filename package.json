@@ -27,6 +27,7 @@
     "test:fidelity": "node --test \"packages/fidelityfile/test/**/*.test.ts\"",
     "test:desktop": "node --test \"test/desktop/*.test.ts\"",
     "test:no-upload": "node --test \"test/no-upload/*.test.ts\"",
+    "test:e2e": "node --test \"test/end-to-end/*.test.ts\"",
     "check:deps": "node scripts/check-deps.ts",
     "progress": "node scripts/progress.ts"
   },
