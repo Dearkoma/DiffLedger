@@ -62,6 +62,7 @@ async function request(
     const response = await fetch(new URL(value.path, baseUrl), {
       method: value.method,
       headers: {
+        connection: 'close',
         ...(value.body !== undefined && typeof value.body !== 'string' ? { 'content-type': 'application/json' } : {}),
         ...value.headers,
       },

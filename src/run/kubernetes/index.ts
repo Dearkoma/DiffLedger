@@ -153,6 +153,7 @@ async function callService(baseUrl: string, input: KubeInput): Promise<{ output:
   const response = await fetch(new URL(input.path, baseUrl), {
     method: input.method,
     headers: {
+      connection: 'close',
       ...(input.body !== undefined && typeof input.body !== 'string' ? { 'content-type': 'application/json' } : {}),
       ...input.headers,
     },

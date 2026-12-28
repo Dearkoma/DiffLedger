@@ -65,7 +65,7 @@ async function call(serviceUrl: string, input: ComposeInput): Promise<{ output: 
   const started = performance.now();
   const response = await fetch(new URL(input.path, serviceUrl), {
     method: input.method,
-    headers: { ...(input.body !== undefined ? { 'content-type': 'application/json' } : {}), ...input.headers },
+    headers: { connection: 'close', ...(input.body !== undefined ? { 'content-type': 'application/json' } : {}), ...input.headers },
     ...(input.method !== 'GET' && input.body !== undefined ? { body: typeof input.body === 'string' ? input.body : JSON.stringify(input.body) } : {}),
   });
   const text = await response.text();
