@@ -4,6 +4,7 @@ coverage/
 __pycache__/
 *.pyc
 examples/cli-tool/out/
+packages/fidelityfile/out/
 .impactdiff/
 .DS_Store
 Thumbs.db

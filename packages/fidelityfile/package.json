@@ -8,6 +8,19 @@
   "bin": {
     "fidelityfile": "./src/cli/index.ts"
   },
+  "exports": {
+    ".": "./src/core/index.ts",
+    "./core": "./src/core/index.ts",
+    "./adapters/json-csv": "./src/adapters/json-csv.ts",
+    "./adapters/structured": "./src/adapters/structured.ts",
+    "./adapters/markup": "./src/adapters/markup.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "fixtures",
+    "README.md"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",

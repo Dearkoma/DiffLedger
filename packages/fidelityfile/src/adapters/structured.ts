@@ -1,7 +1,14 @@
-import { profileEquals, validateProfile } from '../mapping/index.ts';
-import { canonicalize, sha256Canonical, sha256Text } from '../report/canonical.ts';
-import type { FidelityEvent, FidelityReport, FidelityReportInput, MappingProfile } from '../report/types.ts';
-import { validateReportBinding } from './binding.ts';
+import {
+  assertRoundTripClaim,
+  combineDetail,
+  planCoverage,
+  sealFidelityReport,
+  validateCoverageAndEvents,
+  verifyFidelityReportBinding,
+} from '../core/index.ts';
+import { validateProfile } from '../mapping/index.ts';
+import { canonicalize, sha256Text } from '../report/canonical.ts';
+import type { FidelityReport, FidelityEvent, MappingProfile, RoundTrip } from '../report/types.ts';
 
 export type StructuredFormat = 'vcard' | 'icalendar';
 
@@ -43,10 +50,6 @@ function inventory(properties: Property[]): Map<string, { values: string[]; kind
   return result;
 }
 
-function seal(input: FidelityReportInput): FidelityReport {
-  return { ...structuredClone(input), integrity: { algorithm: 'sha256', reportHash: sha256Canonical(input) } };
-}
-
 function valuesOf(entries: Map<string, { values: string[] }>, name: string): string[] {
   return entries.get(`/${name}`)?.values ?? [];
 }
@@ -73,26 +76,12 @@ export function buildStructuredReport(
     output[rule.target] = values.length <= 1 ? values[0] ?? null : values;
   }
   const outputText = `${JSON.stringify(output, null, 2)}\n`;
-  const events: FidelityEvent[] = [];
-  const checked: string[] = [];
-  const unchecked: string[] = [];
-  for (const pointer of [...entries.keys()].sort()) {
-    const rule = profile.rules.find((item) => item.source === pointer);
-    if (rule) {
-      checked.push(pointer);
-      events.push({
-        source: pointer,
-        kind: rule.disposition,
-        ...(rule.target !== undefined ? { target: rule.target } : {}),
-        ...(rule.detail !== undefined ? { detail: rule.detail } : {}),
-      });
-    } else {
-      unchecked.push(pointer);
-      events.push({ source: pointer, kind: 'unknown', detail: 'not covered by mapping profile' });
-    }
-  }
-  const roundTrip = roundTripStructured(entries, outputText, profile);
-  const report = seal({
+  const plan = planCoverage(
+    [...entries.entries()].map(([pointer, entry]) => ({ pointer, detected: entry.kinds })),
+    profile,
+    (rule, detected) => combineDetail(rule.detail, detected),
+  );
+  const report = sealFidelityReport({
     schemaVersion: 1,
     reportId: options.reportId ?? `${profile.sourceFormat}-${Date.now()}`,
     createdAt: options.createdAt ?? new Date().toISOString(),
@@ -100,28 +89,29 @@ export function buildStructuredReport(
     profile,
     input: { sha256: sha256Text(sourceText), size: Buffer.byteLength(sourceText) },
     output: { sha256: sha256Text(outputText), size: Buffer.byteLength(outputText) },
-    coverage: { checked, unchecked },
-    events,
-    roundTrip,
+    coverage: plan.coverage,
+    events: plan.events,
+    roundTrip: roundTripStructured(entries, outputText, profile),
   });
   return { output: outputText, report };
 }
 
-function roundTripStructured(entries: Map<string, { values: string[] }>, outputText: string, profile: MappingProfile): FidelityReport['roundTrip'] {
+function roundTripStructured(entries: Map<string, { values: string[] }>, outputText: string, profile: MappingProfile): RoundTrip {
   try {
     const output = JSON.parse(outputText) as Record<string, unknown>;
     const comparable = profile.rules.filter((rule) => rule.disposition === 'preserved' || rule.disposition === 'flattened');
     if (comparable.length === 0) return { status: 'unsupported', detail: 'no preserved or flattened rules to verify' };
     for (const rule of comparable) {
-      if (rule.target === undefined) return { status: 'unverified', detail: `${rule.source} has no target for round-trip` };
-      const expected = entries.get(rule.source)?.values ?? [];
+      if (rule.target === undefined) return { status: 'unverified', detail: `${rule.source} has no target for reverse mapping` };
+      if (!Object.hasOwn(output, rule.target)) return { status: 'unverified', detail: `${rule.source} target ${rule.target} is missing from output` };
       const actual = output[rule.target];
       const reconstructed = Array.isArray(actual) ? actual.map(String) : actual === null || actual === undefined ? [] : [String(actual)];
+      const expected = entries.get(rule.source)?.values ?? [];
       if (canonicalize(expected) !== canonicalize(reconstructed)) {
-        return { status: 'unverified', detail: `round-trip differs at ${rule.source}` };
+        return { status: 'unverified', detail: `reverse mapping differs at ${rule.source}` };
       }
     }
-    return { status: 'verified', detail: 'preserved and flattened values match in target JSON' };
+    return { status: 'verified', detail: 'preserved and flattened values match after reverse mapping' };
   } catch (error) {
     return { status: 'unverified', detail: error instanceof Error ? error.message : String(error) };
   }
@@ -130,9 +120,8 @@ function roundTripStructured(entries: Map<string, { values: string[] }>, outputT
 export type StructuredEvidence = { input: string; output: string; profile: MappingProfile };
 
 export function verifyStructuredReport(value: unknown, evidence: StructuredEvidence): FidelityReport {
-  const report = validateReportBinding(value, evidence);
+  const report = verifyFidelityReportBinding(value, evidence);
   const profile = validateProfile(evidence.profile);
-  if (!profileEquals(report.profile, profile)) throw new TypeError('report profile does not match supplied profile');
   const entries = inventory(parseProperties(evidence.input));
   let output: Record<string, unknown>;
   try {
@@ -150,16 +139,16 @@ export function verifyStructuredReport(value: unknown, evidence: StructuredEvide
   for (const pointer of entries.keys()) {
     const rule = profile.rules.find((item) => item.source === pointer);
     const event = events.get(pointer);
-    if (rule) {
-      if (!event) throw new TypeError(`missing fidelity event for ${pointer}`);
-      if (event.kind !== rule.disposition) throw new TypeError(`event kind mismatch for ${pointer}`);
-    } else if (!event || (event.kind !== 'unknown' && event.kind !== 'opaque')) {
+    if (!rule && (!event || (event.kind !== 'unknown' && event.kind !== 'opaque'))) {
       throw new TypeError(`uncovered source property ${pointer} is not reported as unknown or opaque`);
     }
+    if (rule && !event) throw new TypeError(`missing fidelity event for ${pointer}`);
   }
-  for (const source of events.keys()) {
-    if (!entries.has(source)) throw new TypeError(`event references unknown source property ${source}`);
-  }
+  const plan = planCoverage(
+    [...entries.entries()].map(([pointer, entry]) => ({ pointer, detected: entry.kinds })),
+    profile,
+    (rule, detected) => combineDetail(rule.detail, detected),
+  );
   for (const rule of profile.rules) {
     if (rule.target !== undefined && rule.disposition !== 'removed' && !Object.hasOwn(output, rule.target)) {
       throw new TypeError(`target field ${rule.target} is missing from output`);
@@ -168,9 +157,8 @@ export function verifyStructuredReport(value: unknown, evidence: StructuredEvide
   for (const key of Object.keys(output)) {
     if (!profile.rules.some((rule) => rule.target === key)) throw new TypeError(`output field ${key} is not declared by the mapping profile`);
   }
-  if (report.roundTrip.status === 'verified') {
-    const check = roundTripStructured(entries, evidence.output, profile);
-    if (check.status !== 'verified') throw new TypeError(`round-trip claim failed: ${check.detail ?? 'unknown'}`);
-  }
+  validateCoverageAndEvents(report, plan.coverage, plan.events);
+  const computed = roundTripStructured(entries, evidence.output, profile);
+  assertRoundTripClaim(report, profile, computed);
   return report;
 }
