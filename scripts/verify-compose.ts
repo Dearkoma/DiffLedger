@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { compareReports } from '../src/compare/index.ts';
 import { runComposeAnalysis } from '../src/run/compose/index.ts';
 import { parseScenarioSet } from '../src/scenario/index.ts';
+import { verifyWorkbenchRunner } from './workbench-run.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'impactdiff-compose-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/compose/scenarios.json', 'utf8'));
@@ -70,6 +71,22 @@ try {
   assert.ok(noMetrics.coverageGaps.some((gap) => gap.kind === 'metric-unavailable' && /disabled/.test(gap.reason)));
   assert.equal(noMetrics.performance.some((series) => series.metric === 'cpuPct' || series.metric === 'memoryBytes'), false);
   assert.ok(noMetrics.performance.some((series) => series.metric === 'latencyMs'));
+
+  await verifyWorkbenchRunner(join(directory, 'workbench'), {
+    runner: 'compose',
+    scenario: readFileSync('fixtures/compose/scenarios.json', 'utf8'),
+    composeFile,
+    services,
+    variant: 'baseline',
+    warmup: 0,
+    samples: 1,
+  }, (report) => {
+    assert.match(String(report.reportId), /^compose-/);
+    const webObservation = report.observations.find((observation: { scenarioId: string }) => observation.scenarioId === 'web-order');
+    assert.ok(webObservation?.sideEffects?.some((event: { kind: string }) => event.kind === 'external-request'));
+    const apiObservation = report.observations.find((observation: { scenarioId: string }) => observation.scenarioId === 'api-price');
+    assert.ok(apiObservation?.sideEffects?.some((event: { kind: string }) => event.kind === 'sql'));
+  });
   const residual = execFileSync('docker', ['compose', '-f', composeFile, 'ps', '-q'], { encoding: 'utf8' }).trim();
   assert.equal(residual, '', `residual containers after verification: ${residual}`);
   process.stdout.write('Compose verification passed for web and api services.\n');

@@ -32,7 +32,7 @@ export type ComparisonResult = {
     reasons: string[];
   };
   performance: {
-    status: 'comparable' | 'incomparable' | 'changed' | 'uncertain' | 'insufficient-samples';
+    status: 'comparable' | 'incomparable' | 'unknown' | 'changed' | 'uncertain' | 'insufficient-samples';
     reasons: string[];
     comparisons: PerformanceComparison[];
     percentChanges: Array<{
@@ -316,7 +316,9 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
 
   const performanceStatus = reasons.length > 0
     ? 'incomparable'
-    : comparisons.some((item) => item.status === 'changed')
+    : comparisons.length === 0
+      ? 'unknown'
+      : comparisons.some((item) => item.status === 'changed')
       ? 'changed'
       : comparisons.some((item) => item.status === 'uncertain')
         ? 'uncertain'
