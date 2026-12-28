@@ -35,15 +35,15 @@ process.on('unhandledRejection', (error) => {
   process.exit(1);
 });
 
-const directory = mkdtempSync(join(tmpdir(), 'impactdiff-k8s-verify-'));
+const directory = mkdtempSync(join(tmpdir(), 'diffledger-k8s-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/kubernetes/scenarios.json', 'utf8'));
 const pythonScenario = parseScenarioSet(readFileSync('fixtures/kubernetes/python-scenario.json', 'utf8'));
 const services = { web: '', api: '' };
 try {
-  execFileSync('docker', ['build', '-t', 'impactdiff-example-api:local', 'examples/compose-shop/api'], { stdio: 'inherit' });
-  execFileSync('docker', ['build', '-t', 'impactdiff-example-web:local', 'examples/compose-shop/web'], { stdio: 'inherit' });
-  execFileSync('docker', ['build', '-t', 'impactdiff-example-python:local', 'examples/kubernetes-python'], { stdio: 'inherit' });
-  execFileSync('kind', ['load', 'docker-image', 'impactdiff-example-api:local', 'impactdiff-example-web:local', 'impactdiff-example-python:local'], { stdio: 'inherit' });
+  execFileSync('docker', ['build', '-t', 'diffledger-example-api:local', 'examples/compose-shop/api'], { stdio: 'inherit' });
+  execFileSync('docker', ['build', '-t', 'diffledger-example-web:local', 'examples/compose-shop/web'], { stdio: 'inherit' });
+  execFileSync('docker', ['build', '-t', 'diffledger-example-python:local', 'examples/kubernetes-python'], { stdio: 'inherit' });
+  execFileSync('kind', ['load', 'docker-image', 'diffledger-example-api:local', 'diffledger-example-web:local', 'diffledger-example-python:local'], { stdio: 'inherit' });
   const baseline = await runKubernetesAnalysis({
     scenarioSet: scenarios,
     cwd: process.cwd(),

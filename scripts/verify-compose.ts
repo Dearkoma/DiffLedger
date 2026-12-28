@@ -8,7 +8,7 @@ import { runComposeAnalysis } from '../src/run/compose/index.ts';
 import { parseScenarioSet } from '../src/scenario/index.ts';
 import { verifyWorkbenchRunner } from './workbench-run.ts';
 
-const directory = mkdtempSync(join(tmpdir(), 'impactdiff-compose-verify-'));
+const directory = mkdtempSync(join(tmpdir(), 'diffledger-compose-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/compose/scenarios.json', 'utf8'));
 const services = { web: 'http://127.0.0.1:18081', api: 'http://127.0.0.1:18082' };
 const composeFile = 'examples/compose-shop/docker-compose.yml';

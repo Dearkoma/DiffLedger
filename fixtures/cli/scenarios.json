@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "hash": "fa2bfe6189ff140a6a4aa20198b1c95c4bbd5e1412814a4fc202a1d1851627b6",
+  "hash": "6769f6c2184528063c7c0921f2b82c49abd8b2df5f33d09f27e7d3e18f7a846a",
   "scenarios": [
     {
       "id": "run-cli",
@@ -14,7 +14,7 @@
           "WATCH_DIR": "examples/cli-tool/out"
         },
         "watchDir": "examples/cli-tool/out",
-        "stdin": "impactdiff\n"
+        "stdin": "diffledger\n"
       },
       "normalization": []
     }

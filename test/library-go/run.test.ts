@@ -8,7 +8,7 @@ import { runLibraryAnalysis } from '../../src/run/library/index.ts';
 import { parseScenarioSet } from '../../src/scenario/index.ts';
 
 test('Go library runner compares real return values and errors', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-go-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-go-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/go.json', 'utf8'));
     const baseline = await runLibraryAnalysis({
@@ -40,7 +40,7 @@ test('Go library runner compares real return values and errors', async () => {
 });
 
 test('Go library runner compiles once per run and reuses the binary across scenario sidecars', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-go-session-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-go-session-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/go.json', 'utf8'));
     const events: Array<{ type: string; language: string; module: string }> = [];
@@ -67,7 +67,7 @@ test('Go library runner compiles once per run and reuses the binary across scena
 });
 
 test('Go library runner rejects an unknown export without reporting success', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-go-invalid-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-go-invalid-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,

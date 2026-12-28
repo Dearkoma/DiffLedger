@@ -7,7 +7,7 @@
   "paths": {
     "/status": {
       "get": {
-        "x-impactdiff-input": {
+        "x-diffledger-input": {
           "method": "GET",
           "path": "/status"
         },
@@ -20,7 +20,7 @@
     },
     "/header": {
       "get": {
-        "x-impactdiff-input": {
+        "x-diffledger-input": {
           "method": "GET",
           "path": "/header"
         },
@@ -33,7 +33,7 @@
     },
     "/body": {
       "get": {
-        "x-impactdiff-input": {
+        "x-diffledger-input": {
           "method": "GET",
           "path": "/body"
         },
@@ -46,7 +46,7 @@
     },
     "/external": {
       "get": {
-        "x-impactdiff-input": {
+        "x-diffledger-input": {
           "method": "GET",
           "path": "/external"
         },

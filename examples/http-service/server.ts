@@ -4,7 +4,7 @@ import { emitObservation } from '../../src/observe/index.ts';
 const port = Number(process.env.PORT);
 if (!Number.isInteger(port) || port <= 0) throw new TypeError('PORT must be a positive integer');
 const variant = process.env.VARIANT === 'changed' ? 'changed' : 'baseline';
-const observationUrl = process.env.IMPACTDIFF_OBSERVATION_URL;
+const observationUrl = process.env.DIFFLEDGER_OBSERVATION_URL;
 
 function json(response: import('node:http').ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
   response.writeHead(status, { 'content-type': 'application/json', ...headers });

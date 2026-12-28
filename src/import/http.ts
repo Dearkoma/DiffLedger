@@ -280,9 +280,9 @@ export function importOpenApi(text: string): ScenarioSet {
     for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
       if (!(method in pathItem)) continue;
       const operation = object(pathItem[method], `${method} ${path}`);
-      const custom = operation['x-impactdiff-input'];
+      const custom = operation['x-diffledger-input'];
       if (custom !== undefined) {
-        const input = object(custom, `${method} ${path} x-impactdiff-input`) as unknown as HttpScenarioInput;
+        const input = object(custom, `${method} ${path} x-diffledger-input`) as unknown as HttpScenarioInput;
         entries.push({ ...input, method: input.method.toUpperCase() });
         continue;
       }

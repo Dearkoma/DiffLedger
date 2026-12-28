@@ -17,7 +17,7 @@ import { startWorkbench } from '../../src/workbench/server.ts';
 const sleep = (milliseconds: number): Promise<void> => new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
 
 test('a hardware call record creates an on-demand link visible to the workbench', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-hardware-link-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-hardware-link-'));
   const recordPath = join(directory, 'record.json');
   writeFileSync(recordPath, JSON.stringify({
     id: 'call-123', cwd: process.cwd(), platform: 'test', toolName: 'bash', projectHash: 'proj-1',
@@ -37,7 +37,7 @@ test('a hardware call record creates an on-demand link visible to the workbench'
 });
 
 test('invalid hardware call records are rejected', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-hardware-invalid-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-hardware-invalid-'));
   try {
     const recordPath = join(directory, 'record.json');
     writeFileSync(recordPath, '{}');
@@ -53,7 +53,7 @@ test('invalid hardware call records are rejected', () => {
 });
 
 test('linked analysis inherits call id and project location and is traceable from the record and workbench', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-hardware-linked-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-hardware-linked-'));
   try {
     const project = join(directory, 'project');
     mkdirSync(project, { recursive: true });
@@ -153,7 +153,7 @@ test('linked analysis inherits call id and project location and is traceable fro
 });
 
 test('linked analysis failure records an error, never success, and leaves the call record unchanged', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-hardware-failure-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-hardware-failure-'));
   try {
     const project = join(directory, 'project');
     mkdirSync(project, { recursive: true });
@@ -200,7 +200,7 @@ test('linked analysis failure records an error, never success, and leaves the ca
 });
 
 test('run-linked CLI writes a linked report and exits nonzero with an error link on failure', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-hardware-cli-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-hardware-cli-'));
   try {
     const project = join(directory, 'project');
     mkdirSync(project, { recursive: true });

@@ -42,7 +42,7 @@ export function parseDesktopArgs(args: string[]): DesktopArgs {
     }
     throw new TypeError(`unknown desktop argument: ${arg}`);
   }
-  return { dataDir: dataDir ?? resolve(homedir(), '.impactdiff', 'workbench'), port, open };
+  return { dataDir: dataDir ?? resolve(homedir(), '.diffledger', 'workbench'), port, open };
 }
 
 export async function startDesktop(
@@ -52,7 +52,7 @@ export async function startDesktop(
   const parsed = parseDesktopArgs(args);
   const repoRoot = options.repoRoot ?? resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const workbench = await startWorkbench({ dataDir: parsed.dataDir, repoRoot }, parsed.port);
-  process.stdout.write(`ImpactDiff Workbench: ${workbench.url}\n`);
+  process.stdout.write(`DiffLedger Workbench: ${workbench.url}\n`);
   if (parsed.open) {
     if (options.openBrowser) {
       options.openBrowser(workbench.url);

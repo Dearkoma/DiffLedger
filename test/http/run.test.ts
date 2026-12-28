@@ -21,7 +21,7 @@ async function freePort(): Promise<number> {
 }
 
 test('HTTP runner locates response and external-call changes across import formats', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-'));
   try {
     const openapi = importOpenApi(readFileSync('fixtures/http/openapi.json', 'utf8'));
     const har = importHar(readFileSync('fixtures/http/traffic.har', 'utf8'));
@@ -67,7 +67,7 @@ test('HTTP runner locates response and external-call changes across import forma
 });
 
 test('scenario repeat policy drives HTTP sampling and is recorded in the report', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-repeat-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-repeat-'));
   const port = await freePort();
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
@@ -103,7 +103,7 @@ test('scenario repeat policy drives HTTP sampling and is recorded in the report'
 });
 
 test('HTTP command mode accepts a configured readiness path instead of hardcoded /health', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-ready-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-ready-'));
   const port = await freePort();
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/http/scenarios.json', 'utf8'));
@@ -126,7 +126,7 @@ test('HTTP command mode accepts a configured readiness path instead of hardcoded
 });
 
 test('HTTP request timeout yields explicit unknown observations within the configured timeout', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-timeout-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-timeout-'));
   const server = createServer((_request, _response) => { /* intentionally hangs */ });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
@@ -156,7 +156,7 @@ test('HTTP request timeout yields explicit unknown observations within the confi
 });
 
 test('non-idempotent HTTP scenarios replayed multiple times record a replay-risk gap', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-replay-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-replay-'));
   const port = await freePort();
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
@@ -186,7 +186,7 @@ test('non-idempotent HTTP scenarios replayed multiple times record a replay-risk
 });
 
 test('HTTP runner records call-chain, SQL and external-request evidence and reports missing evidence as gaps', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-evidence-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-evidence-'));
   const port = await freePort();
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
@@ -229,7 +229,7 @@ test('HTTP runner records call-chain, SQL and external-request evidence and repo
 });
 
 test('HTTP CLI starts the current service and writes a valid report', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-http-cli-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-http-cli-'));
   try {
     const port = await freePort();
     const out = join(directory, 'report.json');

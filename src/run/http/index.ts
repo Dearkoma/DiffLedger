@@ -152,7 +152,7 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
     if (options.command) {
       child = spawn(options.command, {
         cwd: options.cwd,
-        env: { ...process.env, PORT: new URL(options.baseUrl).port, IMPACTDIFF_OBSERVATION_URL: collector.url, ...options.env },
+        env: { ...process.env, PORT: new URL(options.baseUrl).port, DIFFLEDGER_OBSERVATION_URL: collector.url, ...options.env },
         shell: true,
         detached: process.platform !== 'win32',
         stdio: 'ignore',
@@ -269,7 +269,7 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
       }),
       observations,
       performance: performanceSeries,
-      observer: { name: 'impactdiff-http', version: '2', config: measurement },
+      observer: { name: 'diffledger-http', version: '2', config: measurement },
       coverageGaps,
       ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },

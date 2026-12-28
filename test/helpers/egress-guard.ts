@@ -14,7 +14,7 @@ export class EgressViolationError extends Error {
   readonly violation: EgressViolation;
 
   constructor(violation: EgressViolation) {
-    super(`Egress blocked by ImpactDiff guard (${violation.method} ${violation.target})`);
+    super(`Egress blocked by DiffLedger guard (${violation.method} ${violation.target})`);
     this.name = 'EgressViolationError';
     this.violation = violation;
   }
@@ -69,7 +69,7 @@ function connectTarget(args: unknown[]): ConnectTarget {
 }
 
 export function installEgressGuard(): EgressGuard {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-egress-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-egress-'));
   const logPath = join(directory, 'violations.jsonl');
   const violations: EgressViolation[] = [];
   const record = (method: string, target: string): EgressViolationError => {
@@ -97,9 +97,9 @@ export function installEgressGuard(): EgressGuard {
   net.Socket.prototype.connect = guardConnect as typeof net.Socket.prototype.connect;
 
   const previousNodeOptions = process.env.NODE_OPTIONS;
-  const previousLogPath = process.env.IMPACTDIFF_EGRESS_LOG;
+  const previousLogPath = process.env.DIFFLEDGER_EGRESS_LOG;
   const preloadUrl = pathToFileURL(join(import.meta.dirname, 'egress-preload.mjs')).href;
-  process.env.IMPACTDIFF_EGRESS_LOG = logPath;
+  process.env.DIFFLEDGER_EGRESS_LOG = logPath;
   process.env.NODE_OPTIONS = `${previousNodeOptions ? `${previousNodeOptions} ` : ''}--import=${preloadUrl}`;
 
   const collect = (): EgressViolation[] => {
@@ -124,8 +124,8 @@ export function installEgressGuard(): EgressGuard {
       net.Socket.prototype.connect = originalConnect;
       if (previousNodeOptions === undefined) delete process.env.NODE_OPTIONS;
       else process.env.NODE_OPTIONS = previousNodeOptions;
-      if (previousLogPath === undefined) delete process.env.IMPACTDIFF_EGRESS_LOG;
-      else process.env.IMPACTDIFF_EGRESS_LOG = previousLogPath;
+      if (previousLogPath === undefined) delete process.env.DIFFLEDGER_EGRESS_LOG;
+      else process.env.DIFFLEDGER_EGRESS_LOG = previousLogPath;
       rmSync(directory, { recursive: true, force: true });
     },
   };

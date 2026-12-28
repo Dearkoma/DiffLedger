@@ -163,7 +163,7 @@ export async function run(argv: string[]): Promise<string> {
   }
   if (command === 'run-linked') {
     const result = await executeLinkedAnalysis({
-      dataDir: options.get('data-dir') ?? join(homedir(), '.impactdiff', 'workbench'),
+      dataDir: options.get('data-dir') ?? join(homedir(), '.diffledger', 'workbench'),
       recordPath: required(options.get('record'), '--record'),
       scenarioFile: required(options.get('scenario'), '--scenario'),
       ...(options.get('link-dir') ? { linkDir: options.get('link-dir')! } : {}),
@@ -188,13 +188,13 @@ export async function run(argv: string[]): Promise<string> {
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
-  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library|run-linked|run-compose|run-kubernetes> [options]\n';
+  if (!command) return 'usage: diffledger <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library|run-linked|run-compose|run-kubernetes> [options]\n';
   throw new TypeError(`unknown command: ${command}`);
 }
 
 try {
   process.stdout.write(await run(process.argv.slice(2)));
 } catch (error) {
-  process.stderr.write(`impactdiff: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(`diffledger: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 }

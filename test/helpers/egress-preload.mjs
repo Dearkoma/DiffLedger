@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import net from 'node:net';
 
-const logPath = process.env.IMPACTDIFF_EGRESS_LOG;
+const logPath = process.env.DIFFLEDGER_EGRESS_LOG;
 
 function isLoopbackHost(host) {
   const normalized = String(host).trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -27,7 +27,7 @@ function violation(method, target) {
       // The parent test process still sees the thrown error.
     }
   }
-  const error = new Error(`Egress blocked by ImpactDiff guard (${method} ${target})`);
+  const error = new Error(`Egress blocked by DiffLedger guard (${method} ${target})`);
   error.code = 'ERR_EGRESS_BLOCKED';
   return error;
 }

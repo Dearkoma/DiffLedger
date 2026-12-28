@@ -8,7 +8,7 @@ import { runLibraryAnalysis } from '../../src/run/library/index.ts';
 import { parseScenarioSet } from '../../src/scenario/index.ts';
 
 test('Java library runner compares real return values and exceptions', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-java-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-java-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/java.json', 'utf8'));
     const baseline = await runLibraryAnalysis({
@@ -40,7 +40,7 @@ test('Java library runner compares real return values and exceptions', async () 
 });
 
 test('Java library runner compiles once per run and reuses compiled classes across scenario sidecars', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-java-session-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-java-session-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/java.json', 'utf8'));
     const events: Array<{ type: string; language: string; module: string }> = [];
@@ -67,7 +67,7 @@ test('Java library runner compiles once per run and reuses compiled classes acro
 });
 
 test('Java library runner rejects unsupported complex arguments', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-java-args-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-java-args-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,

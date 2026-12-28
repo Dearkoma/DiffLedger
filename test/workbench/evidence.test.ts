@@ -64,7 +64,7 @@ function seedFidelity(dataDir: string): { jsonCsvReport: ReturnType<typeof build
 }
 
 test('every workbench evidence view is derived from the same immutable report model', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-evidence-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-evidence-'));
   seedReports(dataDir, { 'baseline.json': baselineText, 'current.json': currentText, 'broken.json': '{not json' });
   const { jsonCsvReport } = seedFidelity(dataDir);
   const baseline = parseRunReport(baselineText);
@@ -149,7 +149,7 @@ test('every workbench evidence view is derived from the same immutable report mo
 });
 
 test('incomparable environments suppress performance percentages and red/green conclusions', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-incomparable-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-incomparable-'));
   const current = parseRunReport(currentText);
   const incomparable = sealRunReport({
     ...current,
@@ -186,7 +186,7 @@ test('incomparable environments suppress performance percentages and red/green c
 });
 
 test('unknown observations stay unknown and never become zero counts or normal performance', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-unknown-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-unknown-'));
   const current = parseRunReport(currentText);
   const unknown = sealRunReport({
     ...current,

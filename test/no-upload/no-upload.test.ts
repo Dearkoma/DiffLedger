@@ -66,7 +66,7 @@ test('egress guard blocks and records non-loopback attempts including child proc
 });
 
 test('runners, report comparison, Fidelityfile, workbench and desktop flows produce no non-loopback egress', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-no-upload-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-no-upload-'));
   const guard = installEgressGuard();
   let desktopProcess: ChildProcess | undefined;
   try {
@@ -212,7 +212,7 @@ test('runners, report comparison, Fidelityfile, workbench and desktop flows prod
       desktopProcess!.stdout?.setEncoding('utf8');
       desktopProcess!.stdout?.on('data', (chunk: string) => {
         stdout += chunk;
-        const match = /ImpactDiff Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
+        const match = /DiffLedger Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
         if (match && !settled) {
           settled = true;
           clearTimeout(timer);
@@ -230,7 +230,7 @@ test('runners, report comparison, Fidelityfile, workbench and desktop flows prod
     });
     assert.deepEqual(await fetch(`${desktopUrl}/api/health`).then((response) => response.json()), { ok: true });
     const page = await fetch(desktopUrl).then((response) => response.text());
-    assert.match(page, /ImpactDiff Workbench/);
+    assert.match(page, /DiffLedger Workbench/);
     await fetch(`${desktopUrl}/api/evidence`).then((response) => response.json());
     await new Promise<void>((resolveStop) => {
       const child = desktopProcess;

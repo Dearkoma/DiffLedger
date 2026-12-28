@@ -1,12 +1,12 @@
 {
-  "name": "impactdiff",
+  "name": "diffledger",
   "version": "0.1.0",
   "private": true,
   "description": "Single-version behavior and performance evidence with historical report comparison",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "impactdiff": "./src/cli/index.ts"
+    "diffledger": "./src/cli/index.ts"
   },
   "exports": {
     "./report": "./src/report/index.ts",

@@ -36,7 +36,7 @@ export type RunRequest = {
   collectMetrics?: boolean;
 };
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>ImpactDiff Workbench</title>
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>DiffLedger Workbench</title>
 <style>
 body{font-family:system-ui;margin:2rem;max-width:1100px;line-height:1.45}
 textarea{width:100%;height:11rem;font-family:ui-monospace,monospace}
@@ -47,7 +47,7 @@ section{border:1px solid #ddd;border-radius:6px;padding:1rem;margin:1rem 0}
 label{display:block;margin:.35rem 0}
 .muted{color:#666}
 </style></head>
-<body><h1>ImpactDiff Workbench</h1>
+<body><h1>DiffLedger Workbench</h1>
 <section><h2>场景与运行</h2>
 <label>运行器 <select id="runner"><option value="cli">cli</option><option value="http">http</option><option value="library">library</option><option value="compose">compose</option><option value="kubernetes">kubernetes</option></select></label>
 <label>语言（library） <select id="language"><option value="node">node</option><option value="python">python</option><option value="java">java</option><option value="go">go</option></select></label>
@@ -62,7 +62,7 @@ label{display:block;margin:.35rem 0}
 <label>warmup <input id="warmup" type="number" min="0" placeholder="0"></label>
 <label>samples <input id="samples" type="number" min="1" placeholder="1"></label>
 </div>
-<label>场景 JSON <textarea id="scenario">{"schemaVersion":1,"scenarios":[{"id":"run-cli","target":"cli","input":{"command":"node","args":["examples/cli-tool/index.ts"],"stdin":"impactdiff\\n"},"normalization":[]}]}</textarea></label>
+<label>场景 JSON <textarea id="scenario">{"schemaVersion":1,"scenarios":[{"id":"run-cli","target":"cli","input":{"command":"node","args":["examples/cli-tool/index.ts"],"stdin":"diffledger\\n"},"normalization":[]}]}</textarea></label>
 <div><button id="run">启动运行</button><button id="stop">停止</button><span id="run-state" data-state="idle">idle</span></div>
 <p class="muted">运行中的实时视图一律标记为未完成；只有运行结束并落盘后，各证据视图才与最终报告一致。不会上传任何场景或报告。</p>
 </section>

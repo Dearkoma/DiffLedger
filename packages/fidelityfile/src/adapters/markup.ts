@@ -147,7 +147,7 @@ export function buildMarkupReport(
     schemaVersion: 1,
     reportId: options.reportId ?? `${profile.sourceFormat}-${Date.now()}`,
     createdAt: options.createdAt ?? new Date().toISOString(),
-    converter: { name: `impactdiff-reference-${profile.sourceFormat}`, version: '1' },
+    converter: { name: `diffledger-reference-${profile.sourceFormat}`, version: '1' },
     profile,
     input: { sha256: sha256Text(sourceText), size: Buffer.byteLength(sourceText) },
     output: { sha256: sha256Text(outputText), size: Buffer.byteLength(outputText) },

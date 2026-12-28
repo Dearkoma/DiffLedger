@@ -49,7 +49,7 @@ test('CLI exposes run-compose and run-kubernetes commands and validates their op
 });
 
 test('CLI verify accepts evidence files and fails when bound evidence is modified', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-verify-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-verify-'));
   try {
     const report = sealRunReport(makeReportInput());
     const reportPath = join(directory, 'report.json');
@@ -81,7 +81,7 @@ test('CLI verify accepts evidence files and fails when bound evidence is modifie
 });
 
 test('CLI run-cli refuses to overwrite an existing output report path', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-overwrite-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-overwrite-'));
   try {
     const scenarioPath = join(directory, 'scenario.json');
     writeFileSync(scenarioPath, JSON.stringify({

@@ -124,7 +124,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
   const compose = ['compose', '-f', composeFile];
   let overrideDirectory: string | undefined;
   if (process.platform === 'linux') {
-    overrideDirectory = mkdtempSync(join(tmpdir(), 'impactdiff-compose-'));
+    overrideDirectory = mkdtempSync(join(tmpdir(), 'diffledger-compose-'));
     const overrideFile = join(overrideDirectory, 'compose.override.yml');
     const services = serviceNames.map((name) => `  ${name}:\n    extra_hosts:\n      - "host.docker.internal:host-gateway"`).join('\n');
     writeFileSync(overrideFile, `services:\n${services}\n`);
@@ -132,7 +132,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
   }
   const collectMetrics = options.collectMetrics !== false;
   const collector = await startCollector('0.0.0.0');
-  const dockerEnv = { ...env, IMPACTDIFF_OBSERVATION_URL: `http://host.docker.internal:${new URL(collector.url).port}` };
+  const dockerEnv = { ...env, DIFFLEDGER_OBSERVATION_URL: `http://host.docker.internal:${new URL(collector.url).port}` };
   let primaryError: unknown;
   try {
     docker([...compose, 'up', '-d', '--build'], options.cwd, dockerEnv);
@@ -241,7 +241,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
       }),
       observations,
       performance: performanceSeries,
-      observer: { name: 'impactdiff-compose', version: '1', config: measurement },
+      observer: { name: 'diffledger-compose', version: '1', config: measurement },
       coverageGaps,
       ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
@@ -259,7 +259,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
       if (residual.length > 0) throw new TypeError(`compose cleanup left containers: ${residual.split(/\r?\n/).join(', ')}`);
     } catch (error) {
       if (primaryError === undefined) throw error;
-      process.stderr.write(`impactdiff compose cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.stderr.write(`diffledger compose cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`);
     } finally {
       await collector.close();
       if (overrideDirectory !== undefined) rmSync(overrideDirectory, { recursive: true, force: true });

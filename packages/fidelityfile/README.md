@@ -34,4 +34,4 @@ Type checking and tests use `typecheck`, `test` and `build` scripts in this pack
 
 ## YAML boundary
 
-OpenAPI YAML import (in the root ImpactDiff CLI) uses a self-contained subset parser: block mappings and sequences, quoted/plain scalars, booleans/null/numbers, and JSON-compatible inline flow values. Anchors, aliases, multi-line scalars and inline comments are intentionally unsupported and rejected.
+OpenAPI YAML import (in the root DiffLedger CLI) uses a self-contained subset parser: block mappings and sequences, quoted/plain scalars, booleans/null/numbers, and JSON-compatible inline flow values. Anchors, aliases, multi-line scalars and inline comments are intentionally unsupported and rejected.

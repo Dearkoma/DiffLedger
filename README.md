@@ -1,4 +1,4 @@
-# ImpactDiff
+# DiffLedger
 
 Single-version behavior and performance evidence with historical report comparison. Fidelityfile is included as an independent package under `packages/fidelityfile`.
 
@@ -33,7 +33,7 @@ node scripts/verify-kubernetes.ts
 
 See `.docs/验收矩阵.md` for the mapping from every design acceptance item to tests/scripts/CI jobs.
 
-## ImpactDiff commands
+## DiffLedger commands
 
 Reports are immutable: choose a fresh `--out` path for every run; writing to an existing report path is rejected.
 
@@ -96,7 +96,7 @@ node src/cli/index.ts run-linked \
   --json
 ```
 
-`scenario.json` is resolved relative to the call record's project `cwd`. The new report contains `hardwareLink` (`callId`, `recordPath`, `projectHash`); the link file under `<data-dir>/hardware-links/<callId>.json` records `running`, then `done` with report ID/path/hash or `error`. Failures never modify the original call record. From the `agent-hw-monitor` repository, `agent-hw-monitor impactdiff-link --call <id> --impactdiff <impactdiff root> --scenario <file>` triggers the same flow and `agent-hw-monitor report --call <id> [--link-dir <dir>]` displays the linked report. See `examples/hardware-link/`.
+`scenario.json` is resolved relative to the call record's project `cwd`. The new report contains `hardwareLink` (`callId`, `recordPath`, `projectHash`); the link file under `<data-dir>/hardware-links/<callId>.json` records `running`, then `done` with report ID/path/hash or `error`. Failures never modify the original call record. From the `agent-hw-monitor` repository, `agent-hw-monitor diffledger-link --call <id> --diffledger <diffledger root> --scenario <file>` triggers the same flow and `agent-hw-monitor report --call <id> [--link-dir <dir>]` displays the linked report. See `examples/hardware-link/`.
 
 ## Workbench and desktop entry
 
@@ -108,7 +108,7 @@ node apps/desktop/main.ts
 node apps/desktop/main.ts --data-dir out/workbench-data --port 0 --no-open
 ```
 
-The entry prints `ImpactDiff Workbench: http://127.0.0.1:<port>`. It serves only on loopback. Data is stored under the chosen data directory (`~/.impactdiff/workbench` by default):
+The entry prints `DiffLedger Workbench: http://127.0.0.1:<port>`. It serves only on loopback. Data is stored under the chosen data directory (`~/.diffledger/workbench` by default):
 
 - `reports/` immutable run reports
 - `fidelity/` Fidelityfile reports (including schema v2 chains)

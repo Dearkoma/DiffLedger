@@ -282,7 +282,7 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
     }),
     observations,
     performance: performanceSeries,
-    observer: { name: 'impactdiff-cli', version: '2', config: measurement },
+    observer: { name: 'diffledger-cli', version: '2', config: measurement },
     coverageGaps,
     ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
     integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },

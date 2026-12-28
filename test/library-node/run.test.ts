@@ -10,7 +10,7 @@ import { runLibraryAnalysis } from '../../src/run/library/index.ts';
 import { parseScenarioSet } from '../../src/scenario/index.ts';
 
 test('Node library runner compares real return values, exceptions and unknown internals', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-node-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-node-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/node.json', 'utf8'));
     const baseline = await runLibraryAnalysis({
@@ -44,7 +44,7 @@ test('Node library runner compares real return values, exceptions and unknown in
 });
 
 test('invalid library export is observed as an error, not a successful call', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-invalid-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-invalid-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,
@@ -67,7 +67,7 @@ test('invalid library export is observed as an error, not a successful call', as
 });
 
 test('Node library runner uses one sidecar per scenario with call-level samples and language report id', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-node-session-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-node-session-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/node.json', 'utf8'));
     const events: Array<{ type: string; language: string; module: string }> = [];
@@ -94,7 +94,7 @@ test('Node library runner uses one sidecar per scenario with call-level samples 
 });
 
 test('library CLI writes a verifiable report', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-cli-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-cli-'));
   try {
     const out = join(directory, 'report.json');
     const output = execFileSync(process.execPath, [

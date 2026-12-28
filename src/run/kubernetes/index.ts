@@ -268,7 +268,7 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
   try {
     kubectl(['apply', '-f', manifest], options.cwd);
     const deployments = kubectl(['get', 'deployments', '-o', 'name'], options.cwd).split(/\r?\n/).filter(Boolean);
-    for (const deployment of deployments) kubectl(['set', 'env', deployment, `IMPACTDIFF_OBSERVATION_URL=${observationUrl}`], options.cwd);
+    for (const deployment of deployments) kubectl(['set', 'env', deployment, `DIFFLEDGER_OBSERVATION_URL=${observationUrl}`], options.cwd);
     for (const deployment of deployments) {
       kubectl(['rollout', 'status', deployment, '--timeout=120s'], options.cwd);
     }
@@ -369,7 +369,7 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
       }),
       observations,
       performance: performanceSeries,
-      observer: { name: 'impactdiff-kubernetes', version: '1', config: measurement },
+      observer: { name: 'diffledger-kubernetes', version: '1', config: measurement },
       coverageGaps,
       ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },

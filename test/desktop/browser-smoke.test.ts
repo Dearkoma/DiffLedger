@@ -59,7 +59,7 @@ function startDesktopProcess(dataDir: string): Promise<{ child: ChildProcess; ur
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => {
       stdout += chunk;
-      const match = /ImpactDiff Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
+      const match = /DiffLedger Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
       if (match && !settled) {
         settled = true;
         clearTimeout(timer);
@@ -121,7 +121,7 @@ async function waitForExpression<T>(
 }
 
 test('desktop browser smoke edits scenario, starts, stops and views the final report', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-desktop-smoke-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-desktop-smoke-'));
   const workbenchData = join(dataDir, 'workbench');
   let desktopProcess: ChildProcess | undefined;
   let browserSession: Awaited<ReturnType<typeof launchHeadlessBrowser>> | undefined;

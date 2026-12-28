@@ -12,7 +12,7 @@ const scenarioSet = validateScenarioSet({
         args: ['examples/cli-tool/index.ts'],
         env: { WATCH_DIR: 'examples/cli-tool/out' },
         watchDir: 'examples/cli-tool/out',
-        stdin: 'impactdiff\n',
+        stdin: 'diffledger\n',
       },
       normalization: [],
     },

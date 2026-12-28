@@ -90,7 +90,7 @@ test('correction reports are explicitly versioned and reference the previous rep
 });
 
 test('report writer refuses to overwrite an existing report path', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-report-immutable-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-report-immutable-'));
   try {
     const report = sealRunReport(makeReportInput());
     const target = join(directory, 'nested', 'report.json');

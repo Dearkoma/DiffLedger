@@ -5,6 +5,6 @@ __pycache__/
 *.pyc
 examples/cli-tool/out/
 packages/fidelityfile/out/
-.impactdiff/
+.diffledger/
 .DS_Store
 Thumbs.db

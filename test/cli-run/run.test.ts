@@ -12,7 +12,7 @@ import { parseScenarioSet } from '../../src/scenario/index.ts';
 const outDir = 'examples/cli-tool/out';
 
 test('CLI runner reports exit code, streams and file changes', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/cli/scenarios.json', 'utf8'));
     rmSync(outDir, { recursive: true, force: true });
@@ -48,7 +48,7 @@ test('CLI runner reports exit code, streams and file changes', async () => {
 });
 
 test('CLI run command writes a verifiable report', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-cli-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-cli-'));
   try {
     rmSync(outDir, { recursive: true, force: true });
     const out = join(directory, 'report.json');
@@ -70,7 +70,7 @@ test('CLI run command writes a verifiable report', () => {
 });
 
 test('scenario repeat policy drives CLI sampling and is recorded in the report', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-repeat-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-repeat-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,
@@ -100,7 +100,7 @@ test('scenario repeat policy drives CLI sampling and is recorded in the report',
 });
 
 test('CLI timeout returns explicit unknown observations quickly', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-timeout-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-timeout-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,
@@ -130,7 +130,7 @@ test('CLI timeout returns explicit unknown observations quickly', async () => {
 
 if (process.platform === 'win32') {
   test('Windows CLI runner executes .cmd targets', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-cmd-'));
+    const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-cmd-'));
     const watchDir = join(directory, 'out');
     try {
       const scenarios = parseScenarioSet(JSON.stringify({
@@ -167,7 +167,7 @@ if (process.platform === 'win32') {
 }
 
 test('CLI runner rejects invalid input and non-zero exit is still observed evidence', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-cli-invalid-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-cli-invalid-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,

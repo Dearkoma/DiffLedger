@@ -136,7 +136,7 @@ function prepareExecution(language: LibraryLanguage, inputs: LibraryInput[], opt
     },
   };
   if (language === 'java') {
-    const directory = mkdtempSync(join(tmpdir(), 'impactdiff-java-'));
+    const directory = mkdtempSync(join(tmpdir(), 'diffledger-java-'));
     directories.push(directory);
     const modules = [...new Set(inputs.map((input) => input.module))];
     options.onEvent?.({ type: 'compile', language, module: modules.join(',') });
@@ -150,11 +150,11 @@ function prepareExecution(language: LibraryLanguage, inputs: LibraryInput[], opt
   }
   if (language === 'go') {
     for (const module of [...new Set(inputs.map((input) => input.module))]) {
-      const directory = mkdtempSync(join(tmpdir(), 'impactdiff-go-'));
+      const directory = mkdtempSync(join(tmpdir(), 'diffledger-go-'));
       directories.push(directory);
       copyFileSync(module, join(directory, basename(module)));
       writeFileSync(join(directory, 'main.go'), goMain);
-      writeFileSync(join(directory, 'go.mod'), 'module impactdiff-go-target\n\ngo 1.20\n');
+      writeFileSync(join(directory, 'go.mod'), 'module diffledger-go-target\n\ngo 1.20\n');
       options.onEvent?.({ type: 'compile', language, module });
       const binary = join(directory, process.platform === 'win32' ? 'sidecar.exe' : 'sidecar');
       const result = spawnSync(options.env?.GO ?? process.env.GO ?? 'go', ['build', '-o', binary, '.'], {
@@ -407,7 +407,7 @@ export async function runLibraryAnalysis(options: LibraryRunOptions): Promise<Ru
       }),
       observations,
       performance: performanceSeries,
-      observer: { name: `impactdiff-library-${language}`, version: '1', config: measurement },
+      observer: { name: `diffledger-library-${language}`, version: '1', config: measurement },
       coverageGaps,
       ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },

@@ -67,13 +67,13 @@ async function runAndWait(url: string, body: Record<string, unknown>): Promise<{
 }
 
 test('workbench edits scenario, runs current version, stops and shows reports', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-'));
   const workbench = await startWorkbench({ dataDir, repoRoot: process.cwd() });
   try {
     const health = await fetch(`${workbench.url}/api/health`).then((response) => response.json()) as { ok: boolean };
     assert.equal(health.ok, true);
     const page = await fetch(workbench.url).then((response) => response.text());
-    assert.match(page, /ImpactDiff Workbench/);
+    assert.match(page, /DiffLedger Workbench/);
     const scenario = readFileSync('fixtures/cli/scenarios.json', 'utf8');
     const started = await fetch(`${workbench.url}/api/run`, {
       method: 'POST',
@@ -103,7 +103,7 @@ test('workbench edits scenario, runs current version, stops and shows reports', 
 });
 
 test('workbench rejects invalid run requests and unknown routes', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-invalid-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-invalid-'));
   const workbench = await startWorkbench({ dataDir, repoRoot: process.cwd() });
   try {
     const invalid = await fetch(`${workbench.url}/api/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
@@ -213,7 +213,7 @@ test('workbench builds valid start commands for all five runners and rejects mal
 });
 
 test('workbench drives http, cli and every library language with evidence matching persisted reports', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-runners-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-runners-'));
   const workbench = await startWorkbench({ dataDir, repoRoot: process.cwd() });
   try {
     const cliScenario = readFileSync('fixtures/cli/scenarios.json', 'utf8');
@@ -318,7 +318,7 @@ test('workbench drives http, cli and every library language with evidence matchi
 });
 
 test('running evidence stays incomplete and stopping keeps the workbench idle without error overwrite', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-workbench-stop-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-workbench-stop-'));
   const workbench = await startWorkbench({ dataDir, repoRoot: process.cwd() });
   try {
     const slowScenario = JSON.stringify({

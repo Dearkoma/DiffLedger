@@ -3,7 +3,7 @@ services:
     build: ./api
     environment:
       VARIANT: "${VARIANT:-baseline}"
-      IMPACTDIFF_OBSERVATION_URL: "${IMPACTDIFF_OBSERVATION_URL:-}"
+      DIFFLEDGER_OBSERVATION_URL: "${DIFFLEDGER_OBSERVATION_URL:-}"
     ports:
       - "18082:3000"
   web:
@@ -11,7 +11,7 @@ services:
     environment:
       VARIANT: "${VARIANT:-baseline}"
       API_URL: "http://api:3000"
-      IMPACTDIFF_OBSERVATION_URL: "${IMPACTDIFF_OBSERVATION_URL:-}"
+      DIFFLEDGER_OBSERVATION_URL: "${DIFFLEDGER_OBSERVATION_URL:-}"
     depends_on:
       - api
     ports:

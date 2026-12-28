@@ -13,13 +13,13 @@ writeFileSync('fixtures/http/openapi.json', `${JSON.stringify({
   openapi: '3.1.0',
   info: { title: 'fixture', version: '1' },
   paths: Object.fromEntries(entries.map((input) => [input.path, {
-    get: { 'x-impactdiff-input': input, responses: { 200: { description: 'ok' } } },
+    get: { 'x-diffledger-input': input, responses: { 200: { description: 'ok' } } },
   }])),
 }, null, 2)}\n`);
 writeFileSync('fixtures/http/traffic.har', `${JSON.stringify({
   log: {
     version: '1.2',
-    creator: { name: 'impactdiff-fixture', version: '1' },
+    creator: { name: 'diffledger-fixture', version: '1' },
     entries: entries.map((input) => ({
       request: { method: input.method, url: `http://example.test${input.path}`, httpVersion: 'HTTP/1.1', headers: [], queryString: [], cookies: [], headersSize: -1, bodySize: -1 },
       response: { status: 200, statusText: 'OK', httpVersion: 'HTTP/1.1', headers: [], content: { size: 0, mimeType: 'application/json' }, cookies: [], redirectURL: '', headersSize: -1, bodySize: -1 },

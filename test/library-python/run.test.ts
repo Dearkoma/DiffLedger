@@ -8,7 +8,7 @@ import { runLibraryAnalysis } from '../../src/run/library/index.ts';
 import { parseScenarioSet } from '../../src/scenario/index.ts';
 
 test('Python library runner compares real return values and exceptions', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-python-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-python-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/python.json', 'utf8'));
     const baseline = await runLibraryAnalysis({
@@ -40,7 +40,7 @@ test('Python library runner compares real return values and exceptions', async (
 });
 
 test('Python library runner keeps one sidecar per scenario and omits performance when behavior is unknown', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-python-session-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-python-session-'));
   try {
     const scenarios = parseScenarioSet(readFileSync('fixtures/library/python.json', 'utf8'));
     const events: Array<{ type: string; language: string; module: string }> = [];
@@ -76,7 +76,7 @@ test('Python library runner keeps one sidecar per scenario and omits performance
 });
 
 test('Python sidecar fails without killing the runner on missing module', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-python-missing-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-library-python-missing-'));
   try {
     const scenarios = parseScenarioSet(JSON.stringify({
       schemaVersion: 1,

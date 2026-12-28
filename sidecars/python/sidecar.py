@@ -12,7 +12,7 @@ module_path = sys.argv[1]
 module = None
 load_error = None
 try:
-    spec = importlib.util.spec_from_file_location("impactdiff_target", module_path)
+    spec = importlib.util.spec_from_file_location("diffledger_target", module_path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load module: {module_path}")
     module = importlib.util.module_from_spec(spec)

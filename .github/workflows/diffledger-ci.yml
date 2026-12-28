@@ -1,4 +1,4 @@
-name: ImpactDiff CI
+name: DiffLedger CI
 
 on:
   push:

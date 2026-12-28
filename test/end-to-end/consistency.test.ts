@@ -29,7 +29,7 @@ async function freePorts(count: number): Promise<number[]> {
 }
 
 test('CLI, HTTP, all library languages, report rendering and workbench views agree on the same evidence', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-end-to-end-'));
+  const directory = mkdtempSync(join(tmpdir(), 'diffledger-end-to-end-'));
   try {
     const reports: RunReport[] = [];
     const comparisons: Array<[string, ReturnType<typeof compareReports>]> = [];

@@ -125,7 +125,7 @@ export function buildJsonToCsvReport(inputText: string, profileInput: MappingPro
     schemaVersion: 1,
     reportId: options.reportId ?? `json-csv-${Date.now()}`,
     createdAt: options.createdAt ?? new Date().toISOString(),
-    converter: { name: 'impactdiff-reference-json-csv', version: '1' },
+    converter: { name: 'diffledger-reference-json-csv', version: '1' },
     profile,
     input: { sha256: sha256Text(inputText), size: Buffer.byteLength(inputText) },
     output: { sha256: sha256Text(output), size: Buffer.byteLength(output) },

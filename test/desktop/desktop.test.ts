@@ -25,7 +25,7 @@ function startDesktopProcess(dataDir: string): Promise<{ child: ChildProcess; ur
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => {
       stdout += chunk;
-      const match = /ImpactDiff Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
+      const match = /DiffLedger Workbench: (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
       if (match && !settled) {
         settled = true;
         clearTimeout(timer);
@@ -92,7 +92,7 @@ test('desktop arguments are validated and opening delegates the printed workbenc
   assert.equal(parsed.open, false);
   assert.ok(parsed.dataDir.endsWith('custom-data'));
 
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-desktop-open-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-desktop-open-'));
   const opened: string[] = [];
   const workbench = await startDesktop(['--data-dir', dataDir, '--port', '0'], {
     repoRoot: process.cwd(),
@@ -109,13 +109,13 @@ test('desktop arguments are validated and opening delegates the printed workbenc
 });
 
 test('desktop entry process starts the local workbench on the current platform', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'impactdiff-desktop-entry-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'diffledger-desktop-entry-'));
   const { child, url } = await startDesktopProcess(dataDir);
   try {
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
     assert.deepEqual(await fetch(`${url}/api/health`).then((response) => response.json()), { ok: true });
     const page = await fetch(url).then((response) => response.text());
-    assert.match(page, /ImpactDiff Workbench/);
+    assert.match(page, /DiffLedger Workbench/);
     assert.equal(existsSync(join(dataDir, 'reports')), true);
     assert.equal(existsSync(join(dataDir, 'fidelity')), true);
   } finally {
