@@ -47,6 +47,25 @@ test('exported scenario sets round-trip and reject a mismatched stored hash', ()
   assert.throws(() => validateScenarioSet(tampered), /hash does not match/);
 });
 
+test('scenario repeat policy and observation requirements export and round-trip', () => {
+  const value = validScenario();
+  const scenario = value.scenarios[0]! as Record<string, unknown>;
+  scenario.repeat = { warmup: 2, samples: 4 };
+  scenario.observe = { sideEffects: true, resources: false };
+  const validated = validateScenarioSet(value);
+  assert.deepEqual(validated.scenarios[0]?.repeat, { warmup: 2, samples: 4 });
+  assert.deepEqual(validated.scenarios[0]?.observe, { sideEffects: true, resources: false });
+  const roundTrip = parseScenarioSet(JSON.stringify(validated));
+  assert.deepEqual(roundTrip, validated);
+
+  const badRepeat = validScenario();
+  (badRepeat.scenarios[0] as Record<string, unknown>).repeat = { warmup: -1, samples: 0 };
+  assert.throws(() => validateScenarioSet(badRepeat), /repeat/);
+  const badObserve = validScenario();
+  (badObserve.scenarios[0] as Record<string, unknown>).observe = { sideEffects: 'yes' };
+  assert.throws(() => validateScenarioSet(badObserve), /observe/);
+});
+
 test('scenario input rejects duplicate ids, missing input and unknown rules', () => {
   const duplicate = validScenario();
   duplicate.scenarios.push(duplicate.scenarios[0]!);

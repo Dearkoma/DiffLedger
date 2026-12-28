@@ -28,7 +28,7 @@ export function renderComparison(result: ComparisonResult): string {
   for (const reason of [...result.behavior.reasons, ...result.performance.reasons]) lines.push(`Reason: ${reason}`);
   for (const change of result.performance.percentChanges) {
     lines.push(
-      `- ${change.scenarioId} ${change.metric}: ${change.baselineMean} -> ${change.currentMean} (${change.percent === null ? 'n/a' : `${change.percent.toFixed(2)}%`})`,
+      `- ${change.scenarioId}${change.service ? ` (${change.service})` : ''} ${change.metric}: ${change.baselineMean} -> ${change.currentMean} (${change.percent === null ? 'n/a' : `${change.percent.toFixed(2)}%`})`,
     );
   }
   lines.push(`Coverage gaps: ${result.coverageGaps.length}`);

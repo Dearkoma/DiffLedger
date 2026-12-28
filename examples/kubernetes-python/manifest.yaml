@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pyapi
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pyapi
+  template:
+    metadata:
+      labels:
+        app: pyapi
+    spec:
+      containers:
+        - name: pyapi
+          image: impactdiff-example-python:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 1
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pyapi
+spec:
+  selector:
+    app: pyapi
+  ports:
+    - port: 8080
+      targetPort: 8080

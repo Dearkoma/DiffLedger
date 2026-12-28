@@ -1,13 +1,14 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { sha256Canonical } from '../../report/canonical.ts';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
-import { scenarioIdentity } from '../../scenario/index.ts';
-import { startCollector } from '../../observe/index.ts';
+import { resolveScenarioRepeat, scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
+import { missingEvidenceGaps, startCollector } from '../../observe/index.ts';
 import { currentCodeState, currentEnvironment, toolchainsForCommands } from '../context.ts';
 
 export type HttpRunOptions = {
@@ -17,8 +18,10 @@ export type HttpRunOptions = {
   out: string;
   command?: string;
   env?: Record<string, string>;
-  warmup: number;
-  samples: number;
+  warmup?: number;
+  samples?: number;
+  readyPath?: string;
+  timeoutMs?: number;
 };
 
 type HttpInput = {
@@ -28,6 +31,8 @@ type HttpInput = {
   body?: unknown;
 };
 
+const DEFAULT_TIMEOUT_MS = 10_000;
+
 function input(scenario: Scenario): HttpInput {
   if (typeof scenario.input !== 'object' || scenario.input === null || Array.isArray(scenario.input)) {
     throw new TypeError(`${scenario.id}.input must be an HTTP object`);
@@ -36,51 +41,74 @@ function input(scenario: Scenario): HttpInput {
   if (typeof value.method !== 'string' || typeof value.path !== 'string' || !value.path.startsWith('/')) {
     throw new TypeError(`${scenario.id}.input requires method and absolute path`);
   }
+  if (value.headers !== undefined) {
+    if (typeof value.headers !== 'object' || value.headers === null || Array.isArray(value.headers)) {
+      throw new TypeError(`${scenario.id}.input.headers must be an object`);
+    }
+    for (const [key, item] of Object.entries(value.headers as Record<string, unknown>)) {
+      if (typeof item !== 'string') throw new TypeError(`${scenario.id}.input.headers.${key} must be a string`);
+    }
+  }
   return value as HttpInput;
 }
 
-async function request(baseUrl: string, scenario: Scenario): Promise<{ output: unknown; durationMs: number }> {
+async function request(
+  baseUrl: string,
+  scenario: Scenario,
+  timeoutMs: number,
+): Promise<{ ok: true; output: unknown; durationMs: number } | { ok: false; failure: string }> {
   const value = input(scenario);
   const started = performance.now();
-  const response = await fetch(new URL(value.path, baseUrl), {
-    method: value.method,
-    headers: {
-      ...(value.body !== undefined && typeof value.body !== 'string' ? { 'content-type': 'application/json' } : {}),
-      ...value.headers,
-    },
-    ...(value.method !== 'GET' && value.method !== 'HEAD' && value.body !== undefined
-      ? { body: typeof value.body === 'string' ? value.body : JSON.stringify(value.body) }
-      : {}),
-  });
-  const text = await response.text();
-  const durationMs = performance.now() - started;
-  let body: unknown = text;
-  if (response.headers.get('content-type')?.includes('json')) {
-    try { body = JSON.parse(text); } catch { body = { invalidJson: text }; }
+  try {
+    const response = await fetch(new URL(value.path, baseUrl), {
+      method: value.method,
+      headers: {
+        ...(value.body !== undefined && typeof value.body !== 'string' ? { 'content-type': 'application/json' } : {}),
+        ...value.headers,
+      },
+      ...(value.method !== 'GET' && value.method !== 'HEAD' && value.body !== undefined
+        ? { body: typeof value.body === 'string' ? value.body : JSON.stringify(value.body) }
+        : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const text = await response.text();
+    const durationMs = performance.now() - started;
+    let body: unknown = text;
+    if (response.headers.get('content-type')?.includes('json')) {
+      try { body = JSON.parse(text); } catch { body = { invalidJson: text }; }
+    }
+    return {
+      ok: true,
+      durationMs,
+      output: {
+        status: response.status,
+        headers: Object.fromEntries([...response.headers.entries()].sort(([left], [right]) => left.localeCompare(right))),
+        body,
+      },
+    };
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    const message = error instanceof Error ? error.message : String(error);
+    const failure = name === 'TimeoutError' || /timed? out|timeout/i.test(message)
+      ? `request timed out after ${timeoutMs}ms`
+      : `request failed: ${message}`;
+    return { ok: false, failure };
   }
-  return {
-    durationMs,
-    output: {
-      status: response.status,
-      headers: Object.fromEntries([...response.headers.entries()].sort(([left], [right]) => left.localeCompare(right))),
-      body,
-    },
-  };
 }
 
-async function waitReady(baseUrl: string, child: ChildProcess | undefined): Promise<void> {
+async function waitReady(baseUrl: string, readyPath: string, child: ChildProcess | undefined, timeoutMs: number): Promise<void> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (child?.exitCode !== null && child?.exitCode !== undefined) throw new TypeError(`target exited with ${child.exitCode}`);
     try {
-      const response = await fetch(new URL('/health', baseUrl));
+      const response = await fetch(new URL(readyPath, baseUrl), { signal: AbortSignal.timeout(Math.min(timeoutMs, 2000)) });
       if (response.ok) return;
     } catch (error) {
       lastError = error;
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new TypeError(`target did not become ready: ${String(lastError)}`);
+  throw new TypeError(`target did not become ready at ${readyPath}: ${String(lastError)}`);
 }
 
 function processMetrics(pid: number): { cpuPct: number | null; memoryBytes: number } {
@@ -108,9 +136,16 @@ function stopChild(child: ChildProcess | undefined): void {
 }
 
 export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunReport> {
-  if (!Number.isInteger(options.warmup) || options.warmup < 0 || !Number.isInteger(options.samples) || options.samples < 1) {
-    throw new TypeError('warmup must be non-negative and samples must be positive');
+  if (options.warmup !== undefined && (!Number.isInteger(options.warmup) || options.warmup < 0)) {
+    throw new TypeError('warmup must be a non-negative integer');
   }
+  if (options.samples !== undefined && (!Number.isInteger(options.samples) || options.samples < 1)) {
+    throw new TypeError('samples must be a positive integer');
+  }
+  const readyPath = options.readyPath ?? '/health';
+  if (!readyPath.startsWith('/')) throw new TypeError('readyPath must start with /');
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1) throw new TypeError('timeoutMs must be a positive integer');
   const collector = await startCollector();
   let child: ChildProcess | undefined;
   try {
@@ -122,29 +157,75 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
         detached: process.platform !== 'win32',
         stdio: 'ignore',
       });
-      await waitReady(options.baseUrl, child);
+      await waitReady(options.baseUrl, readyPath, child, timeoutMs);
     }
     const observations: Observation[] = [];
     const performanceSeries: PerformanceSeries[] = [];
+    const coverageGaps: CoverageGap[] = [];
     const resourceErrors = new Set<string>();
+    const repeatPolicies: Record<string, { warmup: number; samples: number; source: string }> = {};
+    let anyResources = false;
     for (const scenario of options.scenarioSet.scenarios) {
+      const value = input(scenario);
+      const repeat = resolveScenarioRepeat(scenario, {
+        ...(options.warmup !== undefined ? { warmup: options.warmup } : {}),
+        ...(options.samples !== undefined ? { samples: options.samples } : {}),
+      });
+      const observe = scenarioObservation(scenario);
+      repeatPolicies[scenario.id] = repeat;
+      if (observe.resources) anyResources = true;
       collector.events.length = 0;
-      const result = await request(options.baseUrl, scenario);
+      const behavior = await request(options.baseUrl, scenario, timeoutMs);
+      if (!behavior.ok) {
+        observations.push({
+          scenarioId: scenario.id,
+          inputHash: scenarioIdentity(scenario).inputHash,
+          state: 'unknown',
+          reason: behavior.failure,
+        });
+        coverageGaps.push({ kind: 'observation-unavailable', scenarioId: scenario.id, reason: behavior.failure });
+        continue;
+      }
+      const providedEvents = observe.sideEffects ? [...collector.events] : [];
       observations.push({
         scenarioId: scenario.id,
         inputHash: scenarioIdentity(scenario).inputHash,
         state: 'observed',
-        output: result.output,
-        sideEffects: collector.events.map((event) => ({ kind: event.kind, value: event.value })),
+        output: behavior.output,
+        sideEffects: providedEvents.map((event) => ({ kind: event.kind, value: event.value })),
       });
-      for (let index = 0; index < options.warmup; index += 1) await request(options.baseUrl, scenario);
+      if (observe.sideEffects) coverageGaps.push(...missingEvidenceGaps(scenario.id, providedEvents));
+      if (repeat.warmup + repeat.samples > 0 && !['GET', 'HEAD', 'OPTIONS'].includes(value.method.toUpperCase())) {
+        coverageGaps.push({
+          kind: 'replay-risk',
+          scenarioId: scenario.id,
+          reason: `non-idempotent ${value.method.toUpperCase()} scenario was replayed ${repeat.warmup + repeat.samples + 1} times`,
+        });
+      }
+      let callsOk = true;
+      for (let index = 0; index < repeat.warmup; index += 1) {
+        collector.events.length = 0;
+        const warmup = await request(options.baseUrl, scenario, timeoutMs);
+        if (!warmup.ok) {
+          callsOk = false;
+          coverageGaps.push({ kind: 'observation-unavailable', scenarioId: scenario.id, reason: `warmup failed: ${warmup.failure}` });
+          break;
+        }
+      }
+      if (!callsOk) continue;
       const latencies: number[] = [];
       const cpuSamples: number[] = [];
       const memorySamples: number[] = [];
-      for (let index = 0; index < options.samples; index += 1) {
-        const sample = await request(options.baseUrl, scenario);
+      for (let index = 0; index < repeat.samples; index += 1) {
+        collector.events.length = 0;
+        const sample = await request(options.baseUrl, scenario, timeoutMs);
+        if (!sample.ok) {
+          callsOk = false;
+          coverageGaps.push({ kind: 'metric-unavailable', scenarioId: scenario.id, reason: `sample failed: ${sample.failure}` });
+          break;
+        }
         latencies.push(sample.durationMs);
-        if (child?.pid) {
+        if (observe.resources && child?.pid) {
           try {
             const metrics = processMetrics(child.pid);
             if (metrics.cpuPct !== null) cpuSamples.push(metrics.cpuPct);
@@ -154,28 +235,29 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
           }
         }
       }
-      performanceSeries.push({ scenarioId: scenario.id, metric: 'latencyMs', unit: 'ms', warmupSamples: options.warmup, samples: latencies });
+      if (!callsOk) continue;
+      performanceSeries.push({ scenarioId: scenario.id, metric: 'latencyMs', unit: 'ms', warmupSamples: repeat.warmup, samples: latencies });
       if (latencies.every((latency) => latency > 0)) {
         performanceSeries.push({
           scenarioId: scenario.id,
           metric: 'throughputPerSecond',
           unit: 'requests/s',
-          warmupSamples: options.warmup,
+          warmupSamples: repeat.warmup,
           samples: latencies.map((latency) => 1000 / latency),
         });
       } else {
         resourceErrors.add(`${scenario.id} throughput is unavailable because a zero latency was recorded`);
       }
-      if (cpuSamples.length > 0) performanceSeries.push({ scenarioId: scenario.id, metric: 'cpuPct', unit: '%', warmupSamples: options.warmup, samples: cpuSamples });
-      if (memorySamples.length > 0) performanceSeries.push({ scenarioId: scenario.id, metric: 'memoryBytes', unit: 'bytes', warmupSamples: options.warmup, samples: memorySamples });
+      if (cpuSamples.length > 0) performanceSeries.push({ scenarioId: scenario.id, metric: 'cpuPct', unit: '%', warmupSamples: repeat.warmup, samples: cpuSamples });
+      if (memorySamples.length > 0) performanceSeries.push({ scenarioId: scenario.id, metric: 'memoryBytes', unit: 'bytes', warmupSamples: repeat.warmup, samples: memorySamples });
     }
-    const coverageGaps: CoverageGap[] = [
-      ...[...resourceErrors].map((reason): CoverageGap => ({ kind: 'metric-unavailable', reason })),
-      { kind: 'metric-unavailable', reason: 'per-process diskBytes is not exposed by this runner' },
-      { kind: 'metric-unavailable', reason: 'per-process networkBytes is not exposed by this runner' },
-    ];
-    if (!child?.pid) coverageGaps.push({ kind: 'metric-unavailable', reason: 'target process metrics require runner-managed command' });
-    const measurement = { warmup: options.warmup, samples: options.samples, mode: 'behavior-then-performance', version: 1 };
+    for (const reason of resourceErrors) coverageGaps.push({ kind: 'metric-unavailable', reason });
+    if (anyResources) {
+      coverageGaps.push({ kind: 'metric-unavailable', reason: 'per-process diskBytes is not exposed by this runner' });
+      coverageGaps.push({ kind: 'metric-unavailable', reason: 'per-process networkBytes is not exposed by this runner' });
+      if (!child?.pid) coverageGaps.push({ kind: 'metric-unavailable', reason: 'target process metrics require runner-managed command' });
+    }
+    const measurement = { mode: 'behavior-then-performance', version: 2, scenarios: repeatPolicies };
     const reportInput: RunReportInput = {
       schemaVersion: 1,
       reportId: `http-${Date.now()}-${randomUUID()}`,
@@ -187,11 +269,12 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
       }),
       observations,
       performance: performanceSeries,
-      observer: { name: 'impactdiff-http', version: '1', config: measurement },
+      observer: { name: 'impactdiff-http', version: '2', config: measurement },
       coverageGaps,
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);
+    mkdirSync(dirname(options.out), { recursive: true });
     writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
     return report;
   } finally {
@@ -201,5 +284,5 @@ export async function runHttpAnalysis(options: HttpRunOptions): Promise<RunRepor
 }
 
 export function httpMeasurementHash(warmup: number, samples: number): string {
-  return sha256Canonical({ warmup, samples, mode: 'behavior-then-performance', version: 1 });
+  return sha256Canonical({ warmup, samples, mode: 'behavior-then-performance', version: 2 });
 }

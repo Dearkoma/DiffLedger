@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { sha256Canonical } from './canonical.ts';
 import { scenarioIdentity, validateScenarioSet } from '../scenario/index.ts';
+import { validateObservationEvent } from '../observe/index.ts';
 import { assertRecord, requiredString } from './validation.ts';
 import type { RunReport, RunReportInput } from './types.ts';
 
@@ -44,6 +45,10 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
     if (scenarioIdentity(scenario).inputHash !== observation.inputHash) throw new TypeError(`inputHash mismatch for ${observation.scenarioId}`);
     if (observation.state === 'unknown' && !observation.reason) throw new TypeError('unknown observation requires reason');
     if (observation.state === 'observed' && !Object.hasOwn(observation, 'output')) throw new TypeError('observed output is required');
+    if (observation.sideEffects !== undefined) {
+      if (!Array.isArray(observation.sideEffects)) throw new TypeError('observation sideEffects must be an array');
+      for (const event of observation.sideEffects) validateObservationEvent(event);
+    }
   }
   if (!Array.isArray(report.performance)) throw new TypeError('performance must be an array');
   for (const series of report.performance) {
@@ -51,6 +56,9 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
     if (!metrics.has(series.metric)) throw new TypeError(`unsupported metric ${series.metric}`);
     if (!Array.isArray(series.samples) || series.samples.length === 0 || series.samples.some((sample) => !Number.isFinite(sample))) {
       throw new TypeError('performance samples must be finite and non-empty');
+    }
+    if (series.service !== undefined && (typeof series.service !== 'string' || series.service.length === 0)) {
+      throw new TypeError('performance service must be a non-empty string');
     }
   }
   if (!Array.isArray(report.coverageGaps)) throw new TypeError('coverageGaps must be an array');

@@ -5,7 +5,9 @@ import { importHar, importOpenApi } from '../import/http.ts';
 import { parseRunReport } from '../report/index.ts';
 import { renderComparison, renderReport } from '../report/render.ts';
 import { runCliAnalysis } from '../run/cli/index.ts';
+import { runComposeAnalysis } from '../run/compose/index.ts';
 import { runHttpAnalysis } from '../run/http/index.ts';
+import { runKubernetesAnalysis } from '../run/kubernetes/index.ts';
 import { runLibraryAnalysis } from '../run/library/index.ts';
 import { parseScenarioSet } from '../scenario/index.ts';
 
@@ -21,20 +23,37 @@ function positiveInt(value: string | undefined, flag: string, fallback: number, 
   return parsed;
 }
 
+const booleanFlags = new Set(['--json', '--no-metrics']);
+
 function flags(args: string[]): Map<string, string> {
   const result = new Map<string, string>();
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]!;
     if (!flag.startsWith('--')) throw new TypeError(`unexpected argument: ${flag}`);
-    const value = args[index + 1];
-    if (flag === '--json') {
-      result.set('json', 'true');
+    if (booleanFlags.has(flag)) {
+      result.set(flag.slice(2), 'true');
       continue;
     }
+    const value = args[index + 1];
     if (!value || value.startsWith('--')) throw new TypeError(`${flag} requires a value`);
     result.set(flag.slice(2), value);
     index += 1;
   }
+  return result;
+}
+
+function parseServices(value: string | undefined, requireUrls: boolean): Record<string, string> {
+  if (!value) throw new TypeError('--services is required');
+  const result: Record<string, string> = {};
+  for (const item of value.split(',').map((part) => part.trim()).filter(Boolean)) {
+    const separator = item.indexOf('=');
+    const name = separator >= 0 ? item.slice(0, separator) : item;
+    const url = separator >= 0 ? item.slice(separator + 1) : '';
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new TypeError(`invalid service name in --services: ${name}`);
+    if (requireUrls && !/^https?:\/\/[^/]+/.test(url)) throw new TypeError(`service ${name} requires an http(s) URL in --services`);
+    result[name] = url;
+  }
+  if (Object.keys(result).length === 0) throw new TypeError('--services must list at least one service');
   return result;
 }
 
@@ -66,8 +85,10 @@ export async function run(argv: string[]): Promise<string> {
       out: required(options.get('out'), '--out'),
       ...(options.get('command') ? { command: options.get('command')! } : {}),
       ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
-      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
-      samples: positiveInt(options.get('samples'), '--samples', 5),
+      ...(options.get('warmup') !== undefined ? { warmup: positiveInt(options.get('warmup'), '--warmup', 1, true) } : {}),
+      ...(options.get('samples') !== undefined ? { samples: positiveInt(options.get('samples'), '--samples', 5) } : {}),
+      ...(options.get('ready-path') ? { readyPath: options.get('ready-path')! } : {}),
+      ...(options.get('timeout-ms') !== undefined ? { timeoutMs: positiveInt(options.get('timeout-ms'), '--timeout-ms', 10_000) } : {}),
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
@@ -77,8 +98,9 @@ export async function run(argv: string[]): Promise<string> {
       cwd: options.get('cwd') ?? process.cwd(),
       out: required(options.get('out'), '--out'),
       ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
-      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
-      samples: positiveInt(options.get('samples'), '--samples', 5),
+      ...(options.get('warmup') !== undefined ? { warmup: positiveInt(options.get('warmup'), '--warmup', 1, true) } : {}),
+      ...(options.get('samples') !== undefined ? { samples: positiveInt(options.get('samples'), '--samples', 5) } : {}),
+      ...(options.get('timeout-ms') !== undefined ? { timeoutMs: positiveInt(options.get('timeout-ms'), '--timeout-ms', 30_000) } : {}),
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
@@ -94,7 +116,34 @@ export async function run(argv: string[]): Promise<string> {
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
-  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library> [options]\n';
+  if (command === 'run-compose') {
+    const report = await runComposeAnalysis({
+      scenarioSet: parseScenarioSet(readFileSync(required(options.get('scenario'), '--scenario'), 'utf8')),
+      cwd: options.get('cwd') ?? process.cwd(),
+      out: required(options.get('out'), '--out'),
+      composeFile: required(options.get('compose-file'), '--compose-file'),
+      services: parseServices(options.get('services'), true),
+      ...(options.get('variant') ? { env: { VARIANT: options.get('variant')! } } : {}),
+      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
+      samples: positiveInt(options.get('samples'), '--samples', 5),
+      ...(options.has('no-metrics') ? { collectMetrics: false } : {}),
+    });
+    return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
+  }
+  if (command === 'run-kubernetes') {
+    const report = await runKubernetesAnalysis({
+      scenarioSet: parseScenarioSet(readFileSync(required(options.get('scenario'), '--scenario'), 'utf8')),
+      cwd: options.get('cwd') ?? process.cwd(),
+      out: required(options.get('out'), '--out'),
+      manifest: required(options.get('manifest'), '--manifest'),
+      services: parseServices(options.get('services'), false),
+      warmup: positiveInt(options.get('warmup'), '--warmup', 1, true),
+      samples: positiveInt(options.get('samples'), '--samples', 5),
+      ...(options.has('no-metrics') ? { collectMetrics: false } : {}),
+    });
+    return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
+  }
+  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library|run-compose|run-kubernetes> [options]\n';
   throw new TypeError(`unknown command: ${command}`);
 }
 

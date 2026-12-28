@@ -39,6 +39,42 @@ test('Python library runner compares real return values and exceptions', async (
   }
 });
 
+test('Python library runner keeps one sidecar per scenario and omits performance when behavior is unknown', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-python-session-'));
+  try {
+    const scenarios = parseScenarioSet(readFileSync('fixtures/library/python.json', 'utf8'));
+    const events: Array<{ type: string; language: string; module: string }> = [];
+    const report = await runLibraryAnalysis({
+      scenarioSet: scenarios,
+      cwd: process.cwd(),
+      out: join(directory, 'report.json'),
+      warmup: 1,
+      samples: 2,
+      language: 'python',
+      onEvent: (event) => events.push(event),
+    });
+    assert.equal(events.filter((event) => event.type === 'spawn').length, scenarios.scenarios.length);
+    assert.ok(report.reportId.startsWith('library-python-'));
+    assert.equal(report.performance.length, scenarios.scenarios.length);
+    for (const series of report.performance) assert.equal(series.samples.length, 2);
+
+    const unknown = await runLibraryAnalysis({
+      scenarioSet: scenarios,
+      cwd: process.cwd(),
+      out: join(directory, 'unknown.json'),
+      env: { PYTHON: 'definitely-not-a-real-python-executable' },
+      warmup: 1,
+      samples: 2,
+      language: 'python',
+    });
+    assert.ok(unknown.observations.every((observation) => observation.state === 'unknown'));
+    assert.equal(unknown.performance.length, 0);
+    assert.ok(unknown.coverageGaps.some((gap) => gap.kind === 'observation-unavailable'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('Python sidecar fails without killing the runner on missing module', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-python-missing-'));
   try {

@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: params fixture
+  version: "1"
+paths:
+  /items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            example: 2
+        - name: X-Trace
+          in: header
+          schema:
+            type: string
+            example: abc
+      responses:
+        '200':
+          description: ok
+    post:
+      requestBody:
+        $ref: '#/components/requestBodies/ItemBody'
+      responses:
+        '201':
+          description: created
+  /search:
+    get:
+      parameters:
+        - name: q
+          in: query
+          example: hello world
+        - name: offset
+          in: query
+          required: true
+          schema:
+            default: 5
+        - name: X-Trace
+          in: header
+          required: true
+          schema:
+            example: def
+      responses:
+        '200':
+          description: ok
+components:
+  parameters:
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        example: 42
+  requestBodies:
+    ItemBody:
+      content:
+        application/json:
+          examples:
+            first:
+              $ref: '#/components/examples/ItemExample'
+  examples:
+    ItemExample:
+      value:
+        name: Ada
+        tags:
+          - a
+          - b

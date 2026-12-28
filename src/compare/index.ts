@@ -15,6 +15,7 @@ export type PerformanceSummary = {
 
 export type PerformanceComparison = {
   scenarioId: string;
+  service?: string;
   metric: PerformanceSeries['metric'];
   baseline: PerformanceSummary;
   current: PerformanceSummary;
@@ -36,6 +37,7 @@ export type ComparisonResult = {
     comparisons: PerformanceComparison[];
     percentChanges: Array<{
       scenarioId: string;
+      service?: string;
       metric: PerformanceSeries['metric'];
       percent: number | null;
       baselineMean: number;
@@ -193,6 +195,7 @@ function comparePerformanceSeries(baseline: PerformanceSeries, current: Performa
   const currentSummary = summarizeSeries(current);
   const common = {
     scenarioId: baseline.scenarioId,
+    ...(baseline.service !== undefined ? { service: baseline.service } : {}),
     metric: baseline.metric,
     baseline: baseSummary,
     current: currentSummary,
@@ -278,8 +281,9 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
   const comparisons: PerformanceComparison[] = [];
   const percentChanges: ComparisonResult['performance']['percentChanges'] = [];
   if (reasons.length === 0) {
-    const baselineSeries = new Map(baseline.performance.map((item) => [`${item.scenarioId}|${item.metric}`, item]));
-    const currentSeries = new Map(current.performance.map((item) => [`${item.scenarioId}|${item.metric}`, item]));
+    const seriesKey = (item: PerformanceSeries): string => `${item.scenarioId}|${item.metric}|${item.service ?? ''}`;
+    const baselineSeries = new Map(baseline.performance.map((item) => [seriesKey(item), item]));
+    const currentSeries = new Map(current.performance.map((item) => [seriesKey(item), item]));
     const seriesKeys = [...new Set([...baselineSeries.keys(), ...currentSeries.keys()])].sort();
     for (const key of seriesKeys) {
       const before = baselineSeries.get(key);
@@ -294,12 +298,13 @@ export function compareReports(baseline: RunReport, current: RunReport): Compari
       }
       const comparison = comparePerformanceSeries(before, after);
       if (comparison.status === 'incomparable-measurement') {
-        reasons.push(`measurement configuration differs for ${before.scenarioId} ${before.metric}`);
+        reasons.push(`measurement configuration differs for ${before.scenarioId}${before.service ? ` (${before.service})` : ''} ${before.metric}`);
       }
       comparisons.push(comparison);
       if (comparison.status === 'changed') {
         percentChanges.push({
           scenarioId: before.scenarioId,
+          ...(before.service !== undefined ? { service: before.service } : {}),
           metric: before.metric,
           percent: comparison.baseline.mean === 0 ? null : (comparison.meanDifference! / comparison.baseline.mean) * 100,
           baselineMean: comparison.baseline.mean,

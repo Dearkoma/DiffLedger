@@ -1,37 +1,29 @@
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.tools.JavaCompiler;
-import javax.tools.ToolProvider;
-
 public class Sidecar {
-    public static void main(String[] args) {
-        List<Object> sideEffects = new ArrayList<>();
-        try {
-            if (args.length < 2) throw new IllegalArgumentException("usage: Sidecar <source> <exportName> [typed args...]");
-            String module = args[0];
-            String exportName = args[1];
-            Object[] callArgs = new Object[args.length - 2];
-            for (int i = 2; i < args.length; i++) callArgs[i - 2] = decodeArg(args[i]);
-
-            Path output = Files.createTempDirectory("impactdiff-java-");
-            JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-            if (compiler == null) throw new IllegalStateException("a JDK with javac is required");
-            int compiled = compiler.run(null, null, null, "-d", output.toString(), module);
-            if (compiled != 0) throw new IllegalStateException("target compilation failed with exit code " + compiled);
-
-            String fileName = Path.of(module).getFileName().toString();
-            String className = fileName.endsWith(".java") ? fileName.substring(0, fileName.length() - 5) : fileName;
-            try (URLClassLoader loader = new URLClassLoader(new URL[] { output.toUri().toURL() })) {
-                Class<?> target = Class.forName(className, true, loader);
+    public static void main(String[] args) throws Exception {
+        BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (line.trim().isEmpty()) continue;
+            String[] parts = line.split("\t", -1);
+            long started = System.nanoTime();
+            List<Object> sideEffects = new ArrayList<>();
+            try {
+                if (parts.length < 2) throw new IllegalArgumentException("request requires className and exportName");
+                String className = parts[0];
+                String exportName = parts[1];
+                Object[] callArgs = new Object[parts.length - 2];
+                for (int i = 2; i < parts.length; i++) callArgs[i - 2] = decodeArg(parts[i]);
+                Class<?> target = Class.forName(className);
                 Method method = null;
                 for (Method candidate : target.getMethods()) {
                     if (candidate.getName().equals(exportName) && candidate.getParameterCount() == callArgs.length) {
@@ -43,22 +35,27 @@ public class Sidecar {
                 Class<?>[] parameterTypes = method.getParameterTypes();
                 for (int i = 0; i < callArgs.length; i++) callArgs[i] = coerce(callArgs[i], parameterTypes[i]);
                 Object value = method.invoke(null, callArgs);
+                double durationMs = (System.nanoTime() - started) / 1_000_000.0;
                 Map<String, Object> payload = new LinkedHashMap<>();
                 payload.put("ok", true);
                 payload.put("value", value);
                 payload.put("sideEffects", sideEffects);
+                payload.put("durationMs", durationMs);
+                System.out.println(json(payload));
+            } catch (Throwable error) {
+                Throwable actual = error instanceof InvocationTargetException && error.getCause() != null ? error.getCause() : error;
+                double durationMs = (System.nanoTime() - started) / 1_000_000.0;
+                Map<String, Object> detail = new LinkedHashMap<>();
+                detail.put("name", actual.getClass().getSimpleName());
+                detail.put("message", actual.getMessage() == null ? actual.toString() : actual.getMessage());
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("ok", false);
+                payload.put("error", detail);
+                payload.put("sideEffects", sideEffects);
+                payload.put("durationMs", durationMs);
                 System.out.println(json(payload));
             }
-        } catch (Throwable error) {
-            Throwable actual = error instanceof InvocationTargetException && error.getCause() != null ? error.getCause() : error;
-            Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("name", actual.getClass().getSimpleName());
-            detail.put("message", actual.getMessage() == null ? actual.toString() : actual.getMessage());
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("ok", false);
-            payload.put("error", detail);
-            payload.put("sideEffects", sideEffects);
-            System.out.println(json(payload));
+            System.out.flush();
         }
     }
 

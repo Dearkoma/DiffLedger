@@ -28,10 +28,11 @@ export type PerformanceSeries = {
   unit: string;
   warmupSamples: number;
   samples: number[];
+  service?: string;
 };
 
 export type CoverageGap = {
-  kind: 'scenario-not-run' | 'input-not-covered' | 'observation-unavailable' | 'metric-unavailable';
+  kind: 'scenario-not-run' | 'input-not-covered' | 'observation-unavailable' | 'metric-unavailable' | 'replay-risk';
   scenarioId?: string;
   reason: string;
 };

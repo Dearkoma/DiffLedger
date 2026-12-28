@@ -1,12 +1,12 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
 import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
-import { scenarioIdentity } from '../../scenario/index.ts';
+import { resolveScenarioRepeat, scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment, toolchainsForCommands } from '../context.ts';
 
 export type CliRunOptions = {
@@ -14,8 +14,9 @@ export type CliRunOptions = {
   cwd: string;
   out: string;
   env?: Record<string, string>;
-  warmup: number;
-  samples: number;
+  warmup?: number;
+  samples?: number;
+  timeoutMs?: number;
 };
 
 type CliInput = {
@@ -28,6 +29,7 @@ type CliInput = {
 };
 
 const MAX_OUTPUT_CHARS = 1_000_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 function readInput(scenario: Scenario): CliInput {
   if (typeof scenario.input !== 'object' || scenario.input === null || Array.isArray(scenario.input)) {
@@ -99,25 +101,49 @@ type CommandResult = {
   durationMs: number;
 };
 
-async function runCommand(input: CliInput, baseCwd: string, globalEnv: Record<string, string>): Promise<CommandResult> {
+type CommandOutcome = { result: CommandResult } | { failure: string };
+
+function terminateChild(child: ChildProcess): void {
+  if (!child.pid || child.exitCode !== null) return;
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else child.kill('SIGKILL');
+  } catch {
+    try { child.kill(); } catch { /* already gone */ }
+  }
+}
+
+async function runCommand(input: CliInput, baseCwd: string, globalEnv: Record<string, string>, timeoutMs: number): Promise<CommandOutcome> {
   const cwd = resolve(baseCwd, input.cwd ?? '.');
   const args = input.args ?? [];
   const started = performance.now();
-  return await new Promise<CommandResult>((resolveRun, rejectRun) => {
-    const child = spawn(input.command, args, {
-      cwd,
-      env: { ...process.env, ...input.env, ...globalEnv },
-      shell: false,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+  const windowsScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(input.command);
+  return await new Promise<CommandOutcome>((resolveRun) => {
     let stdout = '';
     let stderr = '';
     let stdoutTruncated = false;
     let stderrTruncated = false;
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
+    let settled = false;
+    const child = spawn(windowsScript ? input.command.replaceAll('/', '\\') : input.command, args, {
+      cwd,
+      env: { ...process.env, ...input.env, ...globalEnv },
+      shell: windowsScript,
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const finish = (outcome: CommandOutcome): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolveRun(outcome);
+    };
+    const timer = setTimeout(() => {
+      terminateChild(child);
+      finish({ failure: `command timed out after ${timeoutMs}ms` });
+    }, timeoutMs);
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
       if (stdout.length + chunk.length > MAX_OUTPUT_CHARS) {
         const remaining = MAX_OUTPUT_CHARS - stdout.length;
         if (remaining > 0) stdout += chunk.slice(0, remaining);
@@ -126,7 +152,7 @@ async function runCommand(input: CliInput, baseCwd: string, globalEnv: Record<st
         stdout += chunk;
       }
     });
-    child.stderr.on('data', (chunk: string) => {
+    child.stderr?.on('data', (chunk: string) => {
       if (stderr.length + chunk.length > MAX_OUTPUT_CHARS) {
         const remaining = MAX_OUTPUT_CHARS - stderr.length;
         if (remaining > 0) stderr += chunk.slice(0, remaining);
@@ -135,36 +161,59 @@ async function runCommand(input: CliInput, baseCwd: string, globalEnv: Record<st
         stderr += chunk;
       }
     });
-    child.on('error', (error) => rejectRun(new TypeError(`failed to start CLI scenario: ${error.message}`)));
+    child.on('error', (error) => finish({ failure: `failed to start CLI scenario: ${error.message}` }));
     child.on('close', (exitCode, signal) => {
-      resolveRun({
-        exitCode,
-        signal,
-        stdout,
-        stderr,
-        stdoutTruncated,
-        stderrTruncated,
-        durationMs: performance.now() - started,
+      finish({
+        result: {
+          exitCode,
+          signal,
+          stdout,
+          stderr,
+          stdoutTruncated,
+          stderrTruncated,
+          durationMs: performance.now() - started,
+        },
       });
     });
-    if (input.stdin !== undefined) child.stdin.end(input.stdin);
-    else child.stdin.end();
+    if (input.stdin !== undefined) child.stdin?.end(input.stdin);
+    else child.stdin?.end();
   });
 }
 
 export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport> {
-  if (!Number.isInteger(options.warmup) || options.warmup < 0 || !Number.isInteger(options.samples) || options.samples < 1) {
-    throw new TypeError('warmup must be non-negative and samples must be positive');
+  if (options.warmup !== undefined && (!Number.isInteger(options.warmup) || options.warmup < 0)) {
+    throw new TypeError('warmup must be a non-negative integer');
   }
+  if (options.samples !== undefined && (!Number.isInteger(options.samples) || options.samples < 1)) {
+    throw new TypeError('samples must be a positive integer');
+  }
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1) throw new TypeError('timeoutMs must be a positive integer');
   const observations: Observation[] = [];
   const performanceSeries: PerformanceSeries[] = [];
+  const coverageGaps: CoverageGap[] = [];
+  const repeatPolicies: Record<string, { warmup: number; samples: number; source: string }> = {};
   const commands: string[] = [];
+  let anyResources = false;
   for (const scenario of options.scenarioSet.scenarios) {
     const value = readInput(scenario);
     commands.push(value.command);
+    const repeat = resolveScenarioRepeat(scenario, {
+      ...(options.warmup !== undefined ? { warmup: options.warmup } : {}),
+      ...(options.samples !== undefined ? { samples: options.samples } : {}),
+    });
+    const observe = scenarioObservation(scenario);
+    repeatPolicies[scenario.id] = repeat;
+    if (observe.resources) anyResources = true;
     const watchDir = value.watchDir ? resolve(options.cwd, value.watchDir) : undefined;
     const before = watchDir ? snapshot(watchDir) : undefined;
-    const result = await runCommand(value, options.cwd, options.env ?? {});
+    const behavior = await runCommand(value, options.cwd, options.env ?? {}, timeoutMs);
+    if ('failure' in behavior) {
+      observations.push({ scenarioId: scenario.id, inputHash: scenarioIdentity(scenario).inputHash, state: 'unknown', reason: behavior.failure });
+      coverageGaps.push({ kind: 'observation-unavailable', scenarioId: scenario.id, reason: behavior.failure });
+      continue;
+    }
+    const result = behavior.result;
     const after = watchDir ? snapshot(watchDir) : undefined;
     const files = before && after ? diffSnapshots(before, after) : [];
     observations.push({
@@ -182,21 +231,45 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
       },
       sideEffects: [],
     });
-    for (let index = 0; index < options.warmup; index += 1) await runCommand(value, options.cwd, options.env ?? {});
-    const times: number[] = [];
-    for (let index = 0; index < options.samples; index += 1) {
-      const sample = await runCommand(value, options.cwd, options.env ?? {});
-      times.push(sample.durationMs);
+    let callsOk = true;
+    for (let index = 0; index < repeat.warmup; index += 1) {
+      const warmup = await runCommand(value, options.cwd, options.env ?? {}, timeoutMs);
+      if ('failure' in warmup) {
+        callsOk = false;
+        coverageGaps.push({ kind: 'observation-unavailable', scenarioId: scenario.id, reason: `warmup failed: ${warmup.failure}` });
+        break;
+      }
     }
-    performanceSeries.push({
-      scenarioId: scenario.id,
-      metric: 'latencyMs',
-      unit: 'ms',
-      warmupSamples: options.warmup,
-      samples: times,
-    });
+    if (!callsOk) continue;
+    const times: number[] = [];
+    for (let index = 0; index < repeat.samples; index += 1) {
+      const sample = await runCommand(value, options.cwd, options.env ?? {}, timeoutMs);
+      if ('failure' in sample) {
+        callsOk = false;
+        coverageGaps.push({ kind: 'metric-unavailable', scenarioId: scenario.id, reason: `sample failed: ${sample.failure}` });
+        break;
+      }
+      times.push(sample.result.durationMs);
+    }
+    if (callsOk) {
+      performanceSeries.push({
+        scenarioId: scenario.id,
+        metric: 'latencyMs',
+        unit: 'ms',
+        warmupSamples: repeat.warmup,
+        samples: times,
+      });
+    }
   }
-  const measurement = { warmup: options.warmup, samples: options.samples, mode: 'behavior-then-performance', version: 1 };
+  if (anyResources) {
+    coverageGaps.push(
+      { kind: 'metric-unavailable', reason: 'per-process cpuPct is not exposed by this runner' },
+      { kind: 'metric-unavailable', reason: 'per-process memoryBytes is not exposed by this runner' },
+      { kind: 'metric-unavailable', reason: 'per-process diskBytes is not exposed by this runner' },
+      { kind: 'metric-unavailable', reason: 'per-process networkBytes is not exposed by this runner' },
+    );
+  }
+  const measurement = { mode: 'behavior-then-performance', version: 2, scenarios: repeatPolicies };
   const reportInput: RunReportInput = {
     schemaVersion: 1,
     reportId: `cli-${Date.now()}-${randomUUID()}`,
@@ -208,13 +281,8 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
     }),
     observations,
     performance: performanceSeries,
-    observer: { name: 'impactdiff-cli', version: '1', config: measurement },
-    coverageGaps: [
-      { kind: 'metric-unavailable', reason: 'per-process cpuPct is not exposed by this runner' },
-      { kind: 'metric-unavailable', reason: 'per-process memoryBytes is not exposed by this runner' },
-      { kind: 'metric-unavailable', reason: 'per-process diskBytes is not exposed by this runner' },
-      { kind: 'metric-unavailable', reason: 'per-process networkBytes is not exposed by this runner' },
-    ],
+    observer: { name: 'impactdiff-cli', version: '2', config: measurement },
+    coverageGaps,
     integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
   };
   const report = sealRunReport(reportInput);

@@ -13,6 +13,7 @@ function diagnostics(): void {
     ['get', 'deployments', '-o', 'wide'],
     ['logs', '-l', 'app=web', '--tail=100'],
     ['logs', '-l', 'app=api', '--tail=100'],
+    ['logs', '-l', 'app=pyapi', '--tail=100'],
   ] as const) {
     try {
       process.stderr.write(`${execFileSync('kubectl', [...command], { encoding: 'utf8' })}\n`);
@@ -35,18 +36,19 @@ process.on('unhandledRejection', (error) => {
 
 const directory = mkdtempSync(join(tmpdir(), 'impactdiff-k8s-verify-'));
 const scenarios = parseScenarioSet(readFileSync('fixtures/kubernetes/scenarios.json', 'utf8'));
-const baselineServices = { web: 'http://127.0.0.1:18091', api: 'http://127.0.0.1:18092' };
-const currentServices = { web: 'http://127.0.0.1:18191', api: 'http://127.0.0.1:18192' };
+const pythonScenario = parseScenarioSet(readFileSync('fixtures/kubernetes/python-scenario.json', 'utf8'));
+const services = { web: '', api: '' };
 try {
   execFileSync('docker', ['build', '-t', 'impactdiff-example-api:local', 'examples/compose-shop/api'], { stdio: 'inherit' });
   execFileSync('docker', ['build', '-t', 'impactdiff-example-web:local', 'examples/compose-shop/web'], { stdio: 'inherit' });
-  execFileSync('kind', ['load', 'docker-image', 'impactdiff-example-api:local', 'impactdiff-example-web:local'], { stdio: 'inherit' });
+  execFileSync('docker', ['build', '-t', 'impactdiff-example-python:local', 'examples/kubernetes-python'], { stdio: 'inherit' });
+  execFileSync('kind', ['load', 'docker-image', 'impactdiff-example-api:local', 'impactdiff-example-web:local', 'impactdiff-example-python:local'], { stdio: 'inherit' });
   const baseline = await runKubernetesAnalysis({
     scenarioSet: scenarios,
     cwd: process.cwd(),
     manifest: 'examples/kubernetes-shop/baseline.yaml',
     out: join(directory, 'baseline.json'),
-    services: baselineServices,
+    services,
     warmup: 0,
     samples: 2,
   });
@@ -55,7 +57,7 @@ try {
     cwd: process.cwd(),
     manifest: 'examples/kubernetes-shop/changed.yaml',
     out: join(directory, 'current.json'),
-    services: currentServices,
+    services,
     warmup: 0,
     samples: 2,
   });
@@ -63,8 +65,59 @@ try {
   const changes = new Map(result.behavior.changes.map((change) => [change.scenarioId, change.paths]));
   assert.ok(changes.get('web-order')?.includes('/body/price'));
   assert.ok(changes.get('api-price')?.includes('/body/price'));
-  assert.ok(current.coverageGaps.some((gap) => gap.kind === 'metric-unavailable') || current.performance.some((series) => series.unit.includes('(web)')));
-  process.stdout.write('Kubernetes verification passed for web and api workloads.\n');
+  for (const series of current.performance) {
+    if (series.metric === 'cpuPct' || series.metric === 'memoryBytes') {
+      assert.ok(typeof series.service === 'string' && series.service.length > 0, 'resource series must have a structured service');
+      assert.equal(series.unit.includes('('), false);
+    }
+  }
+  assert.ok(current.coverageGaps.some((gap) => gap.kind === 'metric-unavailable'));
+  const webObservation = current.observations.find((observation) => observation.scenarioId === 'web-order');
+  assert.ok(webObservation?.sideEffects?.some((event) => event.kind === 'external-request'));
+  const apiObservation = current.observations.find((observation) => observation.scenarioId === 'api-price');
+  assert.ok(apiObservation?.sideEffects?.some((event) => event.kind === 'sql'));
+
+  const noMetrics = await runKubernetesAnalysis({
+    scenarioSet: scenarios,
+    cwd: process.cwd(),
+    manifest: 'examples/kubernetes-shop/baseline.yaml',
+    out: join(directory, 'no-metrics.json'),
+    services,
+    warmup: 0,
+    samples: 1,
+    collectMetrics: false,
+  });
+  assert.ok(noMetrics.coverageGaps.some((gap) => gap.kind === 'metric-unavailable' && /disabled/.test(gap.reason)));
+  assert.equal(noMetrics.performance.some((series) => series.metric === 'cpuPct' || series.metric === 'memoryBytes'), false);
+
+  const pythonReport = await runKubernetesAnalysis({
+    scenarioSet: pythonScenario,
+    cwd: process.cwd(),
+    manifest: 'examples/kubernetes-python/manifest.yaml',
+    out: join(directory, 'python.json'),
+    services: { pyapi: '' },
+    warmup: 0,
+    samples: 1,
+    collectMetrics: false,
+  });
+  const pythonOutput = pythonReport.observations[0]?.output as { status: number; body: { language: string; port: number } };
+  assert.equal(pythonOutput.status, 200);
+  assert.equal(pythonOutput.body.language, 'python');
+  assert.equal(pythonOutput.body.port, 8080);
+  assert.ok(pythonReport.coverageGaps.some((gap) => gap.kind === 'observation-unavailable' && gap.scenarioId === 'py-hello' && /call-chain/.test(gap.reason)));
+
+  for (const manifest of ['examples/kubernetes-shop/changed.yaml', 'examples/kubernetes-shop/baseline.yaml', 'examples/kubernetes-python/manifest.yaml']) {
+    const residual = execFileSync('kubectl', ['get', '-f', manifest, '-o', 'name', '--ignore-not-found=true'], { encoding: 'utf8' }).trim();
+    assert.equal(residual, '', `residual cluster resources for ${manifest}: ${residual}`);
+  }
+  process.stdout.write('Kubernetes verification passed for web, api and python workloads.\n');
 } finally {
+  for (const manifest of ['examples/kubernetes-shop/changed.yaml', 'examples/kubernetes-shop/baseline.yaml', 'examples/kubernetes-python/manifest.yaml']) {
+    try {
+      execFileSync('kubectl', ['delete', '-f', manifest, '--ignore-not-found=true'], { stdio: 'ignore' });
+    } catch {
+      // best-effort cleanup after a failed verification
+    }
+  }
   rmSync(directory, { recursive: true, force: true });
 }

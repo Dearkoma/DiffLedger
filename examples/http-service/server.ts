@@ -18,10 +18,26 @@ const server = createServer(async (request, response) => {
   if (path === '/header') return json(response, 200, { ok: true }, { 'x-example': variant });
   if (path === '/body') return json(response, 200, { id: variant === 'changed' ? 2 : 1 });
   if (path === '/external') {
-    const dependencyPath = `/dependency?variant=${variant}`;
-    if (observationUrl) await emitObservation(observationUrl, { kind: 'external-http', value: { method: 'GET', path: dependencyPath } });
-    const dependency = await fetch(`http://127.0.0.1:${port}${dependencyPath}`).then((result) => result.json()) as { value: string };
+    const dependencyUrl = `http://127.0.0.1:${port}/dependency?variant=${variant}`;
+    if (observationUrl) await emitObservation(observationUrl, { kind: 'external-request', value: { method: 'GET', url: dependencyUrl } });
+    const dependency = await fetch(dependencyUrl).then((result) => result.json()) as { value: string };
     return json(response, 200, { dependency: dependency.value });
+  }
+  if (path === '/evidence') {
+    if (observationUrl) {
+      await emitObservation(observationUrl, {
+        kind: 'call-chain',
+        value: {
+          traceId: `trace-${variant}`,
+          spans: [{ spanId: 'root', service: 'http-example', operation: 'GET /evidence', durationMs: variant === 'changed' ? 2.5 : 1.5, status: 'ok' }],
+        },
+      });
+      await emitObservation(observationUrl, {
+        kind: 'sql',
+        value: { statement: `SELECT value FROM evidence WHERE variant = '${variant}'`, operation: 'SELECT', table: 'evidence', durationMs: 1, rows: 1 },
+      });
+    }
+    return json(response, 200, { variant });
   }
   if (path === '/dependency') return json(response, 200, { value: variant });
   return json(response, 404, { error: 'not found' });

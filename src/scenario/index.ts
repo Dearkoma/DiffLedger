@@ -8,11 +8,17 @@ export type NormalizationRule =
   | { type: 'number-tolerance'; path: string; absolute: number }
   | { type: 'normalize-line-endings' };
 
+export type RepeatPolicy = { warmup: number; samples: number };
+
+export type ObservationRequirement = { sideEffects?: boolean; resources?: boolean };
+
 export type Scenario = {
   id: string;
   target: TargetKind;
   input: unknown;
   normalization: NormalizationRule[];
+  repeat?: RepeatPolicy;
+  observe?: ObservationRequirement;
 };
 
 export type ScenarioSet = {
@@ -60,7 +66,7 @@ export function validateScenarioSet(value: unknown): ScenarioSet {
   const scenarios = value.scenarios.map((input, index): Scenario => {
     const label = `scenario[${index}]`;
     assertRecord(input, label);
-    assertAllowedKeys(input, ['id', 'target', 'input', 'normalization'], label);
+    assertAllowedKeys(input, ['id', 'target', 'input', 'normalization', 'repeat', 'observe'], label);
     const id = requiredString(input, 'id', label);
     if (ids.has(id)) throw new TypeError('scenario ids must be unique');
     ids.add(id);
@@ -72,7 +78,35 @@ export function validateScenarioSet(value: unknown): ScenarioSet {
     const normalization = rawNormalization.map((rule: unknown, ruleIndex: number) =>
       normalizationRule(rule, `${label}.normalization[${ruleIndex}]`),
     );
-    return { id, target, input: structuredClone(input.input), normalization };
+    let repeat: RepeatPolicy | undefined;
+    if (input.repeat !== undefined) {
+      assertRecord(input.repeat, `${label}.repeat`);
+      assertAllowedKeys(input.repeat, ['warmup', 'samples'], `${label}.repeat`);
+      const warmup = input.repeat.warmup;
+      const samples = input.repeat.samples;
+      if (!Number.isInteger(warmup) || (warmup as number) < 0) throw new TypeError(`${label}.repeat.warmup must be a non-negative integer`);
+      if (!Number.isInteger(samples) || (samples as number) < 1) throw new TypeError(`${label}.repeat.samples must be a positive integer`);
+      repeat = { warmup: warmup as number, samples: samples as number };
+    }
+    let observe: ObservationRequirement | undefined;
+    if (input.observe !== undefined) {
+      assertRecord(input.observe, `${label}.observe`);
+      assertAllowedKeys(input.observe, ['sideEffects', 'resources'], `${label}.observe`);
+      observe = {};
+      for (const key of ['sideEffects', 'resources'] as const) {
+        const value = input.observe[key];
+        if (value !== undefined && typeof value !== 'boolean') throw new TypeError(`${label}.observe.${key} must be a boolean`);
+        if (typeof value === 'boolean') observe[key] = value;
+      }
+    }
+    return {
+      id,
+      target,
+      input: structuredClone(input.input),
+      normalization,
+      ...(repeat ? { repeat } : {}),
+      ...(observe ? { observe } : {}),
+    };
   });
   const hash = sha256Canonical({ schemaVersion: 1, scenarios });
   if (value.hash !== undefined && value.hash !== hash) {
@@ -93,5 +127,27 @@ export function scenarioIdentity(scenario: Scenario): { inputHash: string; norma
   return {
     inputHash: sha256Canonical(scenario.input),
     normalizationHash: sha256Canonical(scenario.normalization),
+  };
+}
+
+export function resolveScenarioRepeat(
+  scenario: Scenario,
+  override: { warmup?: number; samples?: number } = {},
+): { warmup: number; samples: number; source: 'override' | 'scenario' | 'default' } {
+  if (override.warmup !== undefined || override.samples !== undefined) {
+    return {
+      warmup: override.warmup ?? scenario.repeat?.warmup ?? 1,
+      samples: override.samples ?? scenario.repeat?.samples ?? 5,
+      source: 'override',
+    };
+  }
+  if (scenario.repeat) return { ...scenario.repeat, source: 'scenario' };
+  return { warmup: 1, samples: 5, source: 'default' };
+}
+
+export function scenarioObservation(scenario: Scenario): { sideEffects: boolean; resources: boolean } {
+  return {
+    sideEffects: scenario.observe?.sideEffects ?? true,
+    resources: scenario.observe?.resources ?? true,
   };
 }

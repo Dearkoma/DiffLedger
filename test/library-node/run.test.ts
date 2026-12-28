@@ -66,6 +66,33 @@ test('invalid library export is observed as an error, not a successful call', as
   }
 });
 
+test('Node library runner uses one sidecar per scenario with call-level samples and language report id', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-node-session-'));
+  try {
+    const scenarios = parseScenarioSet(readFileSync('fixtures/library/node.json', 'utf8'));
+    const events: Array<{ type: string; language: string; module: string }> = [];
+    const report = await runLibraryAnalysis({
+      scenarioSet: scenarios,
+      cwd: process.cwd(),
+      out: join(directory, 'report.json'),
+      warmup: 2,
+      samples: 3,
+      language: 'node',
+      onEvent: (event) => events.push(event),
+    });
+    assert.equal(events.filter((event) => event.type === 'spawn').length, scenarios.scenarios.length);
+    assert.ok(report.reportId.startsWith('library-node-'));
+    assert.equal(report.performance.length, scenarios.scenarios.length);
+    for (const series of report.performance) {
+      assert.equal(series.samples.length, 3);
+      assert.equal(series.warmupSamples, 2);
+      assert.ok(series.samples.every((value) => value >= 0 && value < 1000));
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('library CLI writes a verifiable report', () => {
   const directory = mkdtempSync(join(tmpdir(), 'impactdiff-library-cli-'));
   try {

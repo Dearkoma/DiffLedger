@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "py-hello",
+      "target": "kubernetes",
+      "input": {
+        "service": "pyapi",
+        "method": "GET",
+        "path": "/hello",
+        "port": 8080,
+        "readyPath": "/ready"
+      },
+      "normalization": []
+    }
+  ]
+}
