@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { missingEvidenceGaps, validateObservationEvent } from '../../observe/index.ts';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
-import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
+import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment, detectToolchains } from '../context.ts';
@@ -23,6 +23,7 @@ export type LibraryRunOptions = {
   samples: number;
   language?: LibraryLanguage;
   timeoutMs?: number;
+  hardwareLink?: HardwareLinkRef;
   onEvent?: (event: { type: 'compile' | 'spawn'; language: LibraryLanguage; module: string }) => void;
 };
 
@@ -408,6 +409,7 @@ export async function runLibraryAnalysis(options: LibraryRunOptions): Promise<Ru
       performance: performanceSeries,
       observer: { name: `impactdiff-library-${language}`, version: '1', config: measurement },
       coverageGaps,
+      ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "linked-cli",
+      "target": "cli",
+      "input": {
+        "command": "node",
+        "args": ["tool.mjs"],
+        "watchDir": "out"
+      },
+      "normalization": [],
+      "repeat": { "warmup": 0, "samples": 1 }
+    }
+  ]
+}

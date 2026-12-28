@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
-import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
+import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { resolveScenarioRepeat, scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment, toolchainsForCommands } from '../context.ts';
@@ -17,6 +17,7 @@ export type CliRunOptions = {
   warmup?: number;
   samples?: number;
   timeoutMs?: number;
+  hardwareLink?: HardwareLinkRef;
 };
 
 type CliInput = {
@@ -283,6 +284,7 @@ export async function runCliAnalysis(options: CliRunOptions): Promise<RunReport>
     performance: performanceSeries,
     observer: { name: 'impactdiff-cli', version: '2', config: measurement },
     coverageGaps,
+    ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
     integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
   };
   const report = sealRunReport(reportInput);

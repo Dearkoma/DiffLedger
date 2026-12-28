@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { missingEvidenceGaps, startCollector } from '../../observe/index.ts';
 import { hashEvidence, sealRunReport } from '../../report/index.ts';
-import type { CoverageGap, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
+import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
 import { currentCodeState, currentEnvironment, detectToolchains } from '../context.ts';
@@ -19,6 +19,7 @@ export type KubernetesRunOptions = {
   warmup: number;
   samples: number;
   collectMetrics?: boolean;
+  hardwareLink?: HardwareLinkRef;
 };
 
 type KubeInput = {
@@ -349,6 +350,7 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
       performance: performanceSeries,
       observer: { name: 'impactdiff-kubernetes', version: '1', config: measurement },
       coverageGaps,
+      ...(options.hardwareLink !== undefined ? { hardwareLink: options.hardwareLink } : {}),
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);

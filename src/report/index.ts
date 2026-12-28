@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { sha256Canonical } from './canonical.ts';
 import { scenarioIdentity, validateScenarioSet } from '../scenario/index.ts';
 import { validateObservationEvent } from '../observe/index.ts';
-import { assertRecord, requiredString } from './validation.ts';
+import { assertAllowedKeys, assertRecord, requiredString } from './validation.ts';
 import type { RunReport, RunReportInput } from './types.ts';
 
 export * from './canonical.ts';
@@ -62,6 +62,13 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
     }
   }
   if (!Array.isArray(report.coverageGaps)) throw new TypeError('coverageGaps must be an array');
+  if (value.hardwareLink !== undefined) {
+    assertRecord(value.hardwareLink, 'run report.hardwareLink');
+    assertAllowedKeys(value.hardwareLink, ['callId', 'recordPath', 'projectHash'], 'run report.hardwareLink');
+    requiredString(value.hardwareLink, 'callId', 'run report.hardwareLink');
+    requiredString(value.hardwareLink, 'recordPath', 'run report.hardwareLink');
+    requiredString(value.hardwareLink, 'projectHash', 'run report.hardwareLink');
+  }
   assertRecord(value.integrity, 'run report.integrity');
   assertRecord(value.integrity.evidence, 'run report.integrity.evidence');
   for (const hash of Object.values(value.integrity.evidence)) {

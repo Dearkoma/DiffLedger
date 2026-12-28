@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { executeLinkedAnalysis } from '../../adapters/agent-hw-monitor/index.ts';
 import { compareReports } from '../compare/index.ts';
 import { importHar, importOpenApi } from '../import/http.ts';
 import { parseRunReport } from '../report/index.ts';
@@ -130,6 +133,20 @@ export async function run(argv: string[]): Promise<string> {
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
+  if (command === 'run-linked') {
+    const result = await executeLinkedAnalysis({
+      dataDir: options.get('data-dir') ?? join(homedir(), '.impactdiff', 'workbench'),
+      recordPath: required(options.get('record'), '--record'),
+      scenarioFile: required(options.get('scenario'), '--scenario'),
+      ...(options.get('link-dir') ? { linkDir: options.get('link-dir')! } : {}),
+      ...(options.get('warmup') !== undefined ? { warmup: positiveInt(options.get('warmup'), '--warmup', 0, true) } : {}),
+      ...(options.get('samples') !== undefined ? { samples: positiveInt(options.get('samples'), '--samples', 1) } : {}),
+      ...(options.get('variant') ? { variant: options.get('variant')! } : {}),
+      ...(options.get('timeout-ms') !== undefined ? { timeoutMs: positiveInt(options.get('timeout-ms'), '--timeout-ms', 30_000) } : {}),
+    });
+    if (options.has('json')) return `${JSON.stringify({ link: result.link, report: result.report, reportPath: result.reportPath }, null, 2)}\n`;
+    return `Linked analysis for call ${result.link.callId}: ${result.link.status}, report ${result.report.reportId} written to ${result.reportPath}.\n`;
+  }
   if (command === 'run-kubernetes') {
     const report = await runKubernetesAnalysis({
       scenarioSet: parseScenarioSet(readFileSync(required(options.get('scenario'), '--scenario'), 'utf8')),
@@ -143,7 +160,7 @@ export async function run(argv: string[]): Promise<string> {
     });
     return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} written.\n`;
   }
-  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library|run-compose|run-kubernetes> [options]\n';
+  if (!command) return 'usage: impactdiff <compare|verify|render|import-openapi|import-har|run-http|run-cli|run-library|run-linked|run-compose|run-kubernetes> [options]\n';
   throw new TypeError(`unknown command: ${command}`);
 }
 

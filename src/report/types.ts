@@ -43,6 +43,12 @@ export type CodeState = {
   dependenciesHash: string;
 };
 
+export type HardwareLinkRef = {
+  callId: string;
+  recordPath: string;
+  projectHash: string;
+};
+
 export type RunReportInput = {
   schemaVersion: 1;
   reportId: string;
@@ -59,6 +65,7 @@ export type RunReportInput = {
     overheadMs?: number;
   };
   coverageGaps: CoverageGap[];
+  hardwareLink?: HardwareLinkRef;
   integrity: {
     evidence: Record<string, string>;
   };
