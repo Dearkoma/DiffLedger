@@ -1,12 +1,12 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { missingEvidenceGaps, validateObservationEvent } from '../../observe/index.ts';
-import { hashEvidence, sealRunReport } from '../../report/index.ts';
+import { hashEvidence, sealRunReport, writeRunReportOnce } from '../../report/index.ts';
 import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { Scenario, ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
@@ -413,8 +413,7 @@ export async function runLibraryAnalysis(options: LibraryRunOptions): Promise<Ru
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);
-    mkdirSync(dirname(options.out), { recursive: true });
-    writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
+    writeRunReportOnce(options.out, report);
     return report;
   } finally {
     prepared.cleanup();

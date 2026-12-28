@@ -1,10 +1,9 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { missingEvidenceGaps, startCollector } from '../../observe/index.ts';
-import { hashEvidence, sealRunReport } from '../../report/index.ts';
+import { hashEvidence, sealRunReport, writeRunReportOnce } from '../../report/index.ts';
 import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
@@ -354,8 +353,7 @@ export async function runKubernetesAnalysis(options: KubernetesRunOptions): Prom
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);
-    mkdirSync(dirname(options.out), { recursive: true });
-    writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
+    writeRunReportOnce(options.out, report);
     return report;
   } catch (error) {
     primaryError = error;

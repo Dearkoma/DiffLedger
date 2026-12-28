@@ -45,6 +45,20 @@ function flags(args: string[]): Map<string, string> {
   return result;
 }
 
+function flagValues(args: string[], target: string): string[] {
+  const values: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const flag = args[index]!;
+    if (!flag.startsWith('--')) throw new TypeError(`unexpected argument: ${flag}`);
+    if (booleanFlags.has(flag.slice(2))) continue;
+    const value = args[index + 1];
+    if (!value || value.startsWith('--')) throw new TypeError(`${flag} requires a value`);
+    if (flag === target) values.push(value);
+    index += 1;
+  }
+  return values;
+}
+
 function parseServices(value: string | undefined, requireUrls: boolean): Record<string, string> {
   if (!value) throw new TypeError('--services is required');
   const result: Record<string, string> = {};
@@ -69,9 +83,23 @@ export async function run(argv: string[]): Promise<string> {
     const result = compareReports(baseline, current);
     return options.has('json') ? `${JSON.stringify(result, null, 2)}\n` : `${renderComparison(result)}\n`;
   }
-  if (command === 'verify' || command === 'render') {
+  if (command === 'verify') {
+    const reportText = readFileSync(required(options.get('report'), '--report'), 'utf8');
+    const evidenceSpecs = flagValues(rest, '--evidence');
+    const evidence: Record<string, string | Uint8Array> = {};
+    for (const spec of evidenceSpecs) {
+      const separator = spec.indexOf('=');
+      const key = separator >= 0 ? spec.slice(0, separator) : spec;
+      const file = separator >= 0 ? spec.slice(separator + 1) : spec;
+      if (key.length === 0 || file.length === 0) throw new TypeError('--evidence must be <key>=<file> or <file>');
+      if (Object.hasOwn(evidence, key)) throw new TypeError(`duplicate evidence key: ${key}`);
+      evidence[key] = readFileSync(file);
+    }
+    const report = evidenceSpecs.length > 0 ? parseRunReport(reportText, evidence) : parseRunReport(reportText);
+    return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} is valid.\n`;
+  }
+  if (command === 'render') {
     const report = parseRunReport(readFileSync(required(options.get('report'), '--report'), 'utf8'));
-    if (command === 'verify') return options.has('json') ? `${JSON.stringify(report, null, 2)}\n` : `Report ${report.reportId} is valid.\n`;
     return `${renderReport(report)}\n`;
   }
   if (command === 'import-openapi' || command === 'import-har') {

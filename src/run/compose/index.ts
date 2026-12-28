@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { missingEvidenceGaps, startCollector } from '../../observe/index.ts';
-import { hashEvidence, sealRunReport } from '../../report/index.ts';
+import { hashEvidence, sealRunReport, writeRunReportOnce } from '../../report/index.ts';
 import type { CoverageGap, HardwareLinkRef, Observation, PerformanceSeries, RunReport, RunReportInput } from '../../report/types.ts';
 import type { ScenarioSet } from '../../scenario/index.ts';
 import { scenarioIdentity, scenarioObservation } from '../../scenario/index.ts';
@@ -247,8 +247,7 @@ export async function runComposeAnalysis(options: ComposeRunOptions): Promise<Ru
       integrity: { evidence: { scenarioSet: hashEvidence(JSON.stringify(options.scenarioSet)) } },
     };
     const report = sealRunReport(reportInput);
-    mkdirSync(dirname(options.out), { recursive: true });
-    writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
+    writeRunReportOnce(options.out, report);
     return report;
   } catch (error) {
     primaryError = error;

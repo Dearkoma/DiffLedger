@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { sha256Canonical } from './canonical.ts';
 import { scenarioIdentity, validateScenarioSet } from '../scenario/index.ts';
 import { validateObservationEvent } from '../observe/index.ts';
@@ -15,7 +17,7 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
   for (const field of ['schemaVersion', 'reportId', 'createdAt', 'code', 'scenarioSet', 'environment', 'observations', 'performance', 'observer', 'coverageGaps', 'integrity']) {
     if (!Object.hasOwn(value, field)) throw new TypeError(`run report missing required field ${field}`);
   }
-  if (value.schemaVersion !== 1) throw new TypeError('unsupported run report schema');
+  if (value.schemaVersion !== 1 && value.schemaVersion !== 2) throw new TypeError('unsupported run report schema');
   const report = value as unknown as RunReport;
   requiredString(value, 'reportId', 'run report');
   requiredString(value, 'createdAt', 'run report');
@@ -69,6 +71,19 @@ function validateReport(value: unknown, sealed: boolean): RunReport {
     requiredString(value.hardwareLink, 'recordPath', 'run report.hardwareLink');
     requiredString(value.hardwareLink, 'projectHash', 'run report.hardwareLink');
   }
+  if (value.correction !== undefined) {
+    if (value.schemaVersion !== 2) throw new TypeError('run report.correction requires schemaVersion 2');
+    assertRecord(value.correction, 'run report.correction');
+    assertAllowedKeys(value.correction, ['correctsReportId', 'correctsReportHash', 'reason'], 'run report.correction');
+    requiredString(value.correction, 'correctsReportId', 'run report.correction');
+    const correctsReportHash = requiredString(value.correction, 'correctsReportHash', 'run report.correction');
+    if (!/^[a-f0-9]{64}$/.test(correctsReportHash)) throw new TypeError('run report.correction.correctsReportHash must be a SHA-256 hash');
+    if (value.correction.reason !== undefined && (typeof value.correction.reason !== 'string' || value.correction.reason.length === 0)) {
+      throw new TypeError('run report.correction.reason must be a non-empty string');
+    }
+  } else if (value.schemaVersion === 2) {
+    throw new TypeError('run report schemaVersion 2 requires correction');
+  }
   assertRecord(value.integrity, 'run report.integrity');
   assertRecord(value.integrity.evidence, 'run report.integrity.evidence');
   for (const hash of Object.values(value.integrity.evidence)) {
@@ -89,6 +104,50 @@ export function sealRunReport(input: RunReportInput): RunReport {
   const { integrity: _integrity, ...body } = report;
   report.integrity.reportHash = sha256Canonical(body);
   return report;
+}
+
+export function sealCorrectionReport(input: RunReportInput, previousValue: unknown, reason?: string): RunReport {
+  const previous = verifyRunReport(previousValue);
+  if (input.correction !== undefined) throw new TypeError('corrected report input must not already contain a correction relation');
+  if (input.reportId === previous.reportId) throw new TypeError('correction report must use a new reportId');
+  if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length === 0)) {
+    throw new TypeError('correction reason must be a non-empty string');
+  }
+  const body = structuredClone(input);
+  return sealRunReport({
+    ...body,
+    schemaVersion: 2,
+    correction: {
+      correctsReportId: previous.reportId,
+      correctsReportHash: previous.integrity.reportHash,
+      ...(reason !== undefined ? { reason } : {}),
+    },
+  });
+}
+
+export function verifyCorrectionReport(value: unknown, previousValue: unknown): RunReport {
+  const report = verifyRunReport(value);
+  const previous = verifyRunReport(previousValue);
+  if (report.correction === undefined) throw new TypeError('run report is not a correction report');
+  if (report.correction.correctsReportId !== previous.reportId || report.correction.correctsReportHash !== previous.integrity.reportHash) {
+    throw new TypeError('run report correction does not reference the supplied previous report');
+  }
+  return report;
+}
+
+export function writeRunReportOnce(outPath: string, report: RunReport): void {
+  if (typeof outPath !== 'string' || outPath.length === 0) throw new TypeError('report output path is required');
+  const verified = verifyRunReport(report);
+  if (existsSync(outPath)) throw new TypeError(`refusing to overwrite existing report: ${outPath}`);
+  mkdirSync(dirname(outPath), { recursive: true });
+  try {
+    writeFileSync(outPath, `${JSON.stringify(verified, null, 2)}\n`, { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new TypeError(`refusing to overwrite existing report: ${outPath}`);
+    }
+    throw error;
+  }
 }
 
 export function verifyRunReport(value: unknown, evidenceContents?: Record<string, string | Uint8Array>): RunReport {

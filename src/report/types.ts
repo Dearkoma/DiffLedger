@@ -49,8 +49,14 @@ export type HardwareLinkRef = {
   projectHash: string;
 };
 
+export type CorrectionRef = {
+  correctsReportId: string;
+  correctsReportHash: string;
+  reason?: string;
+};
+
 export type RunReportInput = {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   reportId: string;
   createdAt: string;
   code: CodeState;
@@ -66,6 +72,7 @@ export type RunReportInput = {
   };
   coverageGaps: CoverageGap[];
   hardwareLink?: HardwareLinkRef;
+  correction?: CorrectionRef;
   integrity: {
     evidence: Record<string, string>;
   };
